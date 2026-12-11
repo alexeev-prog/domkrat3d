@@ -8,7 +8,7 @@ maps to code or to a value in `PostFxSettings::preset`.
 
 | Constraint | Value | Where |
 | --- | --- | --- |
-| Virtual resolution | 640x360 (wide), 796x448 (classic), 960x540 (clean) | `compute_virtual_size`, presets |
+| Virtual resolution | 640x360 (wide), 796x448 (classic), 1280x720 (HD), 960x540 (clean), native FHD/2K/4K (modern) | `compute_virtual_size`, presets |
 | Internal colour | 32 levels per channel, 4x4 Bayer dither | `post.frag`, `color_levels` |
 | Textures | 64x64 tiles in a 128x192 atlas, nearest filtering, no mips | `texture.cpp`, sampler |
 | Geometry | Quads, low-segment cylinders, icosahedra; no smooth normals on props | `mesh_factory.cpp` |
@@ -84,7 +84,7 @@ Palette:
   camera position and look target, plus a small roll. Do not shake the HUD.
 - Vertex snapping is applied in clip space with a 0.55 strength by default. It
   should be visible on slow camera moves, not on the HUD.
-- The camera does not collide with geometry in 0.1.0. Keep props out of the
+- The camera does not collide with geometry in 0.2.0. Keep props out of the
   camera path in level layout.
 
 ## Post-processing order
@@ -120,12 +120,18 @@ blends.
 | Exposure | 1.10 | 1.14 | 1.04 |
 | Dither | on | on | off |
 
+`modern-fhd`, `modern-qhd` and `modern-uhd` keep the low-poly geometry but
+render at native resolution with linear texture sampling, FXAA, sharpening and
+colour grading. `cinematic` adds letterboxing, grain and ACES tone mapping.
+These presets are the intended way to run the game on a modern display; the
+PS2 presets remain the reference look for the engine.
+
 `clean-lowpoly` is the readability preset for screenshots and debugging. It
 keeps the low-poly geometry but removes the CRT-era artefacts.
 
 Native 640x360 frame from the default preset:
 
-![Shard Run at the native 640x360 virtual resolution](shard-run-640x360.png)
+![Shard Run at the native 640x360 virtual resolution](shard-run-ps2-640x360.png)
 
 The same scene with the clean preset:
 

@@ -64,6 +64,9 @@ auto Scene::validate(const MeshLibrary& library, std::string* error) const -> bo
         fog.end <= fog.start) {
         return fail(error, "fog range is invalid");
     }
+    if (!finite(sky_zenith)) {
+        return fail(error, "sky zenith colour is invalid");
+    }
     if (!finite(sun.direction) || !finite(sun.color) || !std::isfinite(sun.intensity) || sun.intensity < 0.0F) {
         return fail(error, "sun light is invalid");
     }

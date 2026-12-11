@@ -4,6 +4,7 @@
 
 #include "domkrat3d/assets/mesh_factory.hpp"
 #include "domkrat3d/scene/camera.hpp"
+#include "domkrat3d/scene/camera_cutscene.hpp"
 #include "domkrat3d/scene/camera_rig.hpp"
 #include "domkrat3d/scene/culling.hpp"
 #include "domkrat3d/scene/scene.hpp"
@@ -292,4 +293,106 @@ DK_TEST_CASE(scene_culling_and_sorting) {
     DrawList empty_list;
     static_cast<void>(build_draw_list(Scene{}, fixture.library, 1.0F, empty_list));
     DK_REQUIRE(empty_list.opaque.empty());
+}
+
+
+DK_TEST_CASE(scene_sky_zenith_validation) {
+    SceneFixture fixture;
+    fixture.scene.sky_zenith = {std::numeric_limits<f32>::quiet_NaN(), 0.0F, 0.0F, 1.0F};
+    std::string error;
+    DK_REQUIRE(!fixture.scene.validate(fixture.library, &error));
+    DK_REQUIRE(error.find("sky zenith") != std::string::npos);
+}
+
+DK_TEST_CASE(scene_camera_cutscene) {
+    CameraCutscene from_vector({{2.0F, {0.0F, 0.0F, 2.0F}, {0.0F, 0.0F, 0.0F}, 50.0F},
+                                {0.0F, {0.0F, 0.0F, 0.0F}, {0.0F, 0.0F, 0.0F}, 60.0F}});
+    DK_REQUIRE_EQ(from_vector.keyframes().front().time, 0.0F);
+    DK_REQUIRE_EQ(from_vector.sample(0.0F).fov_y_degrees, 60.0F);
+
+    CameraCutscene empty;
+    DK_REQUIRE(empty.empty());
+    DK_REQUIRE_EQ(empty.duration(), 0.0F);
+    const Camera fallback = empty.sample(1.0F);
+    DK_REQUIRE_EQ(fallback.fov_y_degrees, 58.0F);
+
+    CameraCutscene cutscene;
+    cutscene.add({2.0F, {0.0F, 0.0F, 10.0F}, {0.0F, 1.0F, 0.0F}, 60.0F});
+    cutscene.add({0.0F, {10.0F, 2.0F, 0.0F}, {0.0F, 1.0F, 0.0F}, 50.0F});
+    DK_REQUIRE(!cutscene.empty());
+    DK_REQUIRE_EQ(cutscene.keyframes().size(), 2U);
+    DK_REQUIRE_EQ(cutscene.duration(), 2.0F);
+
+    const Camera start = cutscene.sample(-1.0F);
+    DK_REQUIRE_EQ(start.position.x, 10.0F);
+    DK_REQUIRE_EQ(start.fov_y_degrees, 50.0F);
+    const Camera middle = cutscene.sample(1.0F);
+    DK_REQUIRE(middle.position.x > 0.0F);
+    DK_REQUIRE(middle.position.x < 10.0F);
+    DK_REQUIRE_NEAR(middle.fov_y_degrees, 55.0, 1.0e-4);
+    const Camera end = cutscene.sample(99.0F);
+    DK_REQUIRE_EQ(end.position.z, 10.0F);
+    DK_REQUIRE_EQ(end.fov_y_degrees, 60.0F);
+    const Camera nan_sample = cutscene.sample(std::numeric_limits<f32>::quiet_NaN());
+    DK_REQUIRE_EQ(nan_sample.position.x, 10.0F);
+
+    CameraCutscene single;
+    single.add({0.0F, {1.0F, 2.0F, 3.0F}, {0.0F, 0.0F, 0.0F}, 45.0F});
+    DK_REQUIRE_EQ(single.sample(0.0F).position.y, 2.0F);
+    DK_REQUIRE_EQ(single.sample(5.0F).position.y, 2.0F);
+    single.clear();
+    DK_REQUIRE(single.empty());
+}
+
+DK_TEST_CASE(scene_camera_settings) {
+    CameraRig rig;
+    rig.reset({0.0F, 0.0F, 0.0F}, 0.0F);
+    const f32 start_distance = rig.distance();
+    rig.zoom(100.0F);
+    DK_REQUIRE(rig.distance() < start_distance);
+    DK_REQUIRE(rig.distance() >= 3.0F);
+    rig.zoom(-100.0F);
+    DK_REQUIRE(rig.distance() <= 10.0F);
+
+    rig.set_distance(7.5F);
+    DK_REQUIRE_NEAR(rig.distance(), 7.5, 1.0e-5);
+    rig.set_distance(100.0F);
+    DK_REQUIRE_EQ(rig.distance(), 10.0F);
+    rig.set_distance(-1.0F);
+    DK_REQUIRE_EQ(rig.distance(), 3.0F);
+    rig.set_distance(std::numeric_limits<f32>::quiet_NaN());
+    DK_REQUIRE_EQ(rig.distance(), 3.0F);
+
+    rig.set_fov(70.0F);
+    DK_REQUIRE_NEAR(rig.config().fov, 70.0, 1.0e-5);
+    rig.set_fov(10.0F);
+    DK_REQUIRE_EQ(rig.config().fov, 35.0F);
+    rig.set_fov(200.0F);
+    DK_REQUIRE_EQ(rig.config().fov, 90.0F);
+    rig.set_fov(std::numeric_limits<f32>::quiet_NaN());
+    DK_REQUIRE_EQ(rig.config().fov, 90.0F);
+
+    rig.set_sensitivity(0.01F, 0.02F);
+    DK_REQUIRE_NEAR(rig.config().yaw_sensitivity, 0.01, 1.0e-6);
+    rig.set_sensitivity(-1.0F, 0.0F);
+    DK_REQUIRE_NEAR(rig.config().yaw_sensitivity, 0.01, 1.0e-6);
+
+    rig.reset({0.0F, 0.0F, 0.0F}, 0.0F);
+    const f32 pitch_before = rig.pitch();
+    rig.update(1.0F / 60.0F, {0.0F, 0.0F, 0.0F}, {0.0F, 10.0F}, false, true, {});
+    DK_REQUIRE(rig.pitch() > pitch_before);
+
+    rig.set_invert_y(true);
+    rig.reset({0.0F, 0.0F, 0.0F}, 0.0F);
+    const f32 inverted_before = rig.pitch();
+    rig.update(1.0F / 60.0F, {0.0F, 0.0F, 0.0F}, {0.0F, 10.0F}, false, true, {});
+    DK_REQUIRE(rig.pitch() < inverted_before);
+
+    rig.add_trauma(1.0F);
+    DK_REQUIRE(rig.trauma() > 0.0F);
+    rig.set_shake_enabled(false);
+    DK_REQUIRE_EQ(rig.trauma(), 0.0F);
+    rig.set_shake_enabled(true);
+    rig.zoom(std::numeric_limits<f32>::quiet_NaN());
+    DK_REQUIRE(std::isfinite(rig.distance()));
 }

@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstring>
@@ -44,9 +45,10 @@ struct UniformData {
     std::array<Vec4, 8> light_colors;
     Vec4 misc;
     Vec4 misc2;
+    Vec4 sky_zenith;
 };
 
-static_assert(sizeof(UniformData) == 512U, "UniformData must match the std140 layout");
+static_assert(sizeof(UniformData) == 528U, "UniformData must match the std140 layout");
 
 struct ScenePush {
     Mat4 model;
@@ -61,6 +63,8 @@ struct PostPush {
     Vec4 params1;
     Vec4 params2;
     Vec4 params3;
+    Vec4 params4;
+    Vec4 params5;
 };
 
 struct BufferResource {
@@ -79,6 +83,7 @@ struct TextureResource {
     VkDeviceMemory memory{VK_NULL_HANDLE};
     VkImageView view{VK_NULL_HANDLE};
     VkSampler sampler{VK_NULL_HANDLE};
+    VkSampler sampler_linear{VK_NULL_HANDLE};
 };
 
 struct MeshResource {
@@ -220,11 +225,11 @@ auto create_image_view(VkDevice device, VkImage image, VkFormat format, VkImageA
     return view;
 }
 
-auto create_sampler(VkDevice device) -> VkSampler {
+auto create_sampler(VkDevice device, bool linear) -> VkSampler {
     VkSamplerCreateInfo info{};
     info.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
-    info.magFilter = VK_FILTER_NEAREST;
-    info.minFilter = VK_FILTER_NEAREST;
+    info.magFilter = linear ? VK_FILTER_LINEAR : VK_FILTER_NEAREST;
+    info.minFilter = linear ? VK_FILTER_LINEAR : VK_FILTER_NEAREST;
     info.addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
     info.addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
     info.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
@@ -246,7 +251,9 @@ struct VulkanRenderer::Impl {
     Impl(void* native_window, Logger& logger);
     ~Impl();
 
-    void initialize(const RendererConfig& config, const MeshLibrary& library);
+    void initialize(const RendererConfig& config,
+                    const MeshLibrary& library,
+                    const TextureOverrides* overrides = nullptr);
     void shutdown();
     void resize(u32 width, u32 height);
     void render(Frame& frame);
@@ -312,6 +319,7 @@ struct VulkanRenderer::Impl {
     std::unique_ptr<vk::VulkanDevice> device_;
     std::unique_ptr<vk::VulkanSwapchain> swapchain_;
     const MeshLibrary* library_{nullptr};
+    const TextureOverrides* overrides_{nullptr};
 
     VkFormat scene_color_format_{kSceneColorFormat};
     VkFormat depth_format_{VK_FORMAT_D32_SFLOAT};
@@ -341,6 +349,7 @@ struct VulkanRenderer::Impl {
     std::array<VkDescriptorSet, kFramesInFlight> scene_sets_{};
     std::array<VkDescriptorSet, kFramesInFlight> font_sets_{};
     VkDescriptorSet post_set_{VK_NULL_HANDLE};
+    VkDescriptorSet post_set_linear_{VK_NULL_HANDLE};
 
     VkPipelineLayout scene_pipeline_layout_{VK_NULL_HANDLE};
     VkPipelineLayout post_pipeline_layout_{VK_NULL_HANDLE};
@@ -379,10 +388,13 @@ VulkanRenderer::Impl::~Impl() {
     shutdown();
 }
 
-void VulkanRenderer::Impl::initialize(const RendererConfig& config, const MeshLibrary& library) {
+void VulkanRenderer::Impl::initialize(const RendererConfig& config,
+                                     const MeshLibrary& library,
+                                     const TextureOverrides* overrides) {
     config_ = config;
     headless_ = config.headless;
     library_ = &library;
+    overrides_ = overrides;
 
     try {
         device_ = std::make_unique<vk::VulkanDevice>(window_, headless_, config.validation, logger_);
@@ -409,8 +421,10 @@ void VulkanRenderer::Impl::initialize(const RendererConfig& config, const MeshLi
         create_ui_buffer(4096U);
 
         const f32 aspect = static_cast<f32>(config.width) / static_cast<f32>(std::max(config.height, 1U));
-        const VirtualSize virtual_size = compute_virtual_size(aspect, 360U);
-        create_scene_target(virtual_size.width, virtual_size.height);
+        const VirtualSize fallback = compute_virtual_size(aspect, config.virtual_height);
+        const u32 virtual_width = config.virtual_width != 0U ? config.virtual_width : fallback.width;
+        const u32 virtual_height = config.virtual_height != 0U ? config.virtual_height : fallback.height;
+        create_scene_target(virtual_width, virtual_height);
         initialized_ = true;
     } catch (...) {
         shutdown();
@@ -629,7 +643,13 @@ void VulkanRenderer::Impl::create_descriptor_layouts() {
     sampler.descriptorCount = 1U;
     sampler.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
 
-    const std::array<VkDescriptorSetLayoutBinding, 2> bindings{ubo, sampler};
+    VkDescriptorSetLayoutBinding sampler_linear{};
+    sampler_linear.binding = 2U;
+    sampler_linear.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+    sampler_linear.descriptorCount = 1U;
+    sampler_linear.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+
+    const std::array<VkDescriptorSetLayoutBinding, 3> bindings{ubo, sampler, sampler_linear};
     VkDescriptorSetLayoutCreateInfo scene_info{};
     scene_info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
     scene_info.bindingCount = static_cast<std::uint32_t>(bindings.size());
@@ -679,11 +699,11 @@ void VulkanRenderer::Impl::create_descriptor_layouts() {
 void VulkanRenderer::Impl::create_descriptor_pool() {
     const std::array<VkDescriptorPoolSize, 2> sizes{{
         {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, kFramesInFlight * 2U},
-        {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, (kFramesInFlight * 2U) + 1U},
+        {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, (kFramesInFlight * 4U) + 2U},
     }};
     VkDescriptorPoolCreateInfo info{};
     info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
-    info.maxSets = (kFramesInFlight * 2U) + 1U;
+    info.maxSets = (kFramesInFlight * 2U) + 2U;
     info.poolSizeCount = static_cast<std::uint32_t>(sizes.size());
     info.pPoolSizes = sizes.data();
     vk::check(vkCreateDescriptorPool(device_->device(), &info, nullptr, &descriptor_pool_), "vkCreateDescriptorPool");
@@ -703,9 +723,14 @@ void VulkanRenderer::Impl::create_descriptor_pool() {
     VkDescriptorSetAllocateInfo post_info{};
     post_info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
     post_info.descriptorPool = descriptor_pool_;
-    post_info.descriptorSetCount = 1U;
-    post_info.pSetLayouts = &post_set_layout_;
-    vk::check(vkAllocateDescriptorSets(device_->device(), &post_info, &post_set_), "vkAllocateDescriptorSets(post)");
+    const std::array<VkDescriptorSetLayout, 2> post_layouts{post_set_layout_, post_set_layout_};
+    post_info.descriptorSetCount = 2U;
+    post_info.pSetLayouts = post_layouts.data();
+    std::array<VkDescriptorSet, 2> post_sets{};
+    vk::check(vkAllocateDescriptorSets(device_->device(), &post_info, post_sets.data()),
+              "vkAllocateDescriptorSets(post)");
+    post_set_ = post_sets[0];
+    post_set_linear_ = post_sets[1];
 }
 
 void VulkanRenderer::Impl::create_uniform_buffer() {
@@ -725,7 +750,7 @@ void VulkanRenderer::Impl::create_uniform_buffer() {
 }
 
 void VulkanRenderer::Impl::create_textures() {
-    atlas_ = create_texture(make_texture_atlas());
+    atlas_ = create_texture(make_texture_atlas(overrides_));
     font_ = create_texture(make_font_atlas());
 }
 
@@ -733,22 +758,30 @@ void VulkanRenderer::Impl::create_scene_descriptors() {
     for (std::uint32_t index = 0; index < kFramesInFlight; ++index) {
         VkDescriptorBufferInfo buffer_info{uniform_buffer_.buffer, uniform_stride_ * index, sizeof(UniformData)};
         VkDescriptorImageInfo atlas_info{atlas_.sampler, atlas_.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+        VkDescriptorImageInfo atlas_linear{atlas_.sampler_linear, atlas_.view,
+                                           VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
         VkDescriptorImageInfo font_info{font_.sampler, font_.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+        VkDescriptorImageInfo font_linear{font_.sampler_linear, font_.view,
+                                          VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
 
-        const std::array<VkWriteDescriptorSet, 2> scene_writes{{
+        const std::array<VkWriteDescriptorSet, 3> scene_writes{{
             {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, scene_sets_[index], 0U, 0U, 1U,
              VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, nullptr, &buffer_info, nullptr},
             {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, scene_sets_[index], 1U, 0U, 1U,
              VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, &atlas_info, nullptr, nullptr},
+            {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, scene_sets_[index], 2U, 0U, 1U,
+             VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, &atlas_linear, nullptr, nullptr},
         }};
         vkUpdateDescriptorSets(device_->device(), static_cast<std::uint32_t>(scene_writes.size()),
                                scene_writes.data(), 0U, nullptr);
 
-        const std::array<VkWriteDescriptorSet, 2> font_writes{{
+        const std::array<VkWriteDescriptorSet, 3> font_writes{{
             {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, font_sets_[index], 0U, 0U, 1U,
              VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, nullptr, &buffer_info, nullptr},
             {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, font_sets_[index], 1U, 0U, 1U,
              VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, &font_info, nullptr, nullptr},
+            {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, font_sets_[index], 2U, 0U, 1U,
+             VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, &font_linear, nullptr, nullptr},
         }};
         vkUpdateDescriptorSets(device_->device(), static_cast<std::uint32_t>(font_writes.size()),
                                font_writes.data(), 0U, nullptr);
@@ -757,18 +790,21 @@ void VulkanRenderer::Impl::create_scene_descriptors() {
 }
 
 void VulkanRenderer::Impl::update_post_descriptor() {
-    if (post_set_ == VK_NULL_HANDLE || scene_color_.view == VK_NULL_HANDLE) {
+    if (post_set_ == VK_NULL_HANDLE || post_set_linear_ == VK_NULL_HANDLE ||
+        scene_color_.view == VK_NULL_HANDLE) {
         return;
     }
-    VkDescriptorImageInfo image_info{atlas_.sampler, scene_color_.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
-    VkWriteDescriptorSet write{};
-    write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-    write.dstSet = post_set_;
-    write.dstBinding = 0U;
-    write.descriptorCount = 1U;
-    write.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-    write.pImageInfo = &image_info;
-    vkUpdateDescriptorSets(device_->device(), 1U, &write, 0U, nullptr);
+    VkDescriptorImageInfo nearest_info{atlas_.sampler, scene_color_.view,
+                                       VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+    VkDescriptorImageInfo linear_info{atlas_.sampler_linear, scene_color_.view,
+                                      VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+    const std::array<VkWriteDescriptorSet, 2> writes{{
+        {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, post_set_, 0U, 0U, 1U,
+         VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, &nearest_info, nullptr, nullptr},
+        {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, post_set_linear_, 0U, 0U, 1U,
+         VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, &linear_info, nullptr, nullptr},
+    }};
+    vkUpdateDescriptorSets(device_->device(), static_cast<std::uint32_t>(writes.size()), writes.data(), 0U, nullptr);
 }
 
 auto VulkanRenderer::Impl::build_pipeline(VkRenderPass pass,
@@ -1095,7 +1131,8 @@ auto VulkanRenderer::Impl::create_texture(const TextureData& texture) -> Texture
     result.image = image.image;
     result.memory = image.memory;
     result.view = image.view;
-    result.sampler = create_sampler(device_->device());
+    result.sampler = create_sampler(device_->device(), false);
+    result.sampler_linear = create_sampler(device_->device(), true);
     return result;
 }
 
@@ -1106,6 +1143,10 @@ void VulkanRenderer::Impl::destroy_texture(TextureResource& texture) {
     if (texture.sampler != VK_NULL_HANDLE) {
         vkDestroySampler(device_->device(), texture.sampler, nullptr);
         texture.sampler = VK_NULL_HANDLE;
+    }
+    if (texture.sampler_linear != VK_NULL_HANDLE) {
+        vkDestroySampler(device_->device(), texture.sampler_linear, nullptr);
+        texture.sampler_linear = VK_NULL_HANDLE;
     }
     ImageResource image{texture.image, texture.memory, texture.view};
     destroy_image(device_->device(), image);
@@ -1410,6 +1451,7 @@ void VulkanRenderer::Impl::update_uniforms(const Frame& frame) {
                       static_cast<f32>(frame.context.virtual_height) * 0.5F,
                       frame.post.snap_strength,
                       frame.post.affine_strength};
+    data.sky_zenith = Vec4{scene.sky_zenith.rgb(), frame.post.linear_filter ? 1.0F : 0.0F};
 
     auto* destination = static_cast<std::byte*>(uniform_mapped_) + (uniform_stride_ * current_frame_);
     std::memcpy(destination, &data, sizeof(UniformData));
@@ -1513,7 +1555,8 @@ void VulkanRenderer::Impl::record_output(VkCommandBuffer command, const Frame& f
     vkCmdSetViewport(command, 0U, 1U, &viewport);
     vkCmdSetScissor(command, 0U, 1U, &scissor);
     vkCmdBindPipeline(command, VK_PIPELINE_BIND_POINT_GRAPHICS, post_pipeline_);
-    vkCmdBindDescriptorSets(command, VK_PIPELINE_BIND_POINT_GRAPHICS, post_pipeline_layout_, 0U, 1U, &post_set_,
+    const VkDescriptorSet post_set = frame.post.linear_filter ? post_set_linear_ : post_set_;
+    vkCmdBindDescriptorSets(command, VK_PIPELINE_BIND_POINT_GRAPHICS, post_pipeline_layout_, 0U, 1U, &post_set,
                             0U, nullptr);
 
     PostPush push{};
@@ -1524,6 +1567,14 @@ void VulkanRenderer::Impl::record_output(VkCommandBuffer command, const Frame& f
                         static_cast<f32>(frame.post.color_levels),
                         frame.post.dither ? 1.0F : 0.0F};
     push.params3 = Vec4{static_cast<f32>(scene_width_), static_cast<f32>(scene_height_), 0.0F, 0.0F};
+    push.params4 = Vec4{frame.post.saturation,
+                        frame.post.contrast,
+                        frame.post.sharpening,
+                        frame.post.letterbox};
+    push.params5 = Vec4{frame.post.tone_map ? 1.0F : 0.0F,
+                        frame.post.fxaa,
+                        0.0F,
+                        0.0F};
     vkCmdPushConstants(command, post_pipeline_layout_, VK_SHADER_STAGE_FRAGMENT_BIT, 0U, sizeof(PostPush), &push);
     vkCmdDraw(command, 3U, 1U, 0U, 0U);
     vkCmdEndRenderPass(command);
@@ -1565,7 +1616,10 @@ void VulkanRenderer::Impl::render(Frame& frame) {
         if (aspect <= 0.0001F) {
             aspect = static_cast<f32>(config_.width) / static_cast<f32>(config_.height);
         }
-        const VirtualSize size = compute_virtual_size(aspect, frame.post.virtual_height);
+        const VirtualSize size = compute_virtual_size(aspect,
+                                                      frame.post.virtual_height,
+                                                      config_.height,
+                                                      frame.post.render_scale);
         virtual_width = size.width;
         virtual_height = size.height;
         frame.context.virtual_width = virtual_width;
@@ -1577,7 +1631,11 @@ void VulkanRenderer::Impl::render(Frame& frame) {
     }
 
     const f32 aspect = frame.context.aspect > 0.0001F ? frame.context.aspect : 1.0F;
+    const auto cull_start = std::chrono::steady_clock::now();
     static_cast<void>(build_draw_list(frame.scene, *library_, aspect, draw_list_));
+    const auto cull_end = std::chrono::steady_clock::now();
+    frame.stats.cpu_milliseconds =
+        std::chrono::duration<f32, std::milli>(cull_end - cull_start).count();
     frame.stats.instances = draw_list_.stats.instances;
     frame.stats.visible = draw_list_.stats.visible;
     frame.stats.culled = draw_list_.stats.culled;
@@ -1683,8 +1741,10 @@ VulkanRenderer::VulkanRenderer(void* native_window, Logger& logger)
 
 VulkanRenderer::~VulkanRenderer() = default;
 
-void VulkanRenderer::initialize(const RendererConfig& config, const MeshLibrary& library) {
-    impl_->initialize(config, library);
+void VulkanRenderer::initialize(const RendererConfig& config,
+                                const MeshLibrary& library,
+                                const TextureOverrides* overrides) {
+    impl_->initialize(config, library, overrides);
 }
 
 void VulkanRenderer::shutdown() {

@@ -43,6 +43,7 @@ struct Instance {
 struct Scene {
     Camera camera{};
     Fog fog{};
+    Rgba sky_zenith{0.16F, 0.10F, 0.29F, 1.0F};
     DirectionalLight sun{};
     std::array<PointLight, kMaxPointLights> lights{};
     u32 light_count{0};

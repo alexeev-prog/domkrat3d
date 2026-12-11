@@ -10,6 +10,8 @@ namespace dk {
 struct RendererConfig {
     u32 width{1280};
     u32 height{720};
+    u32 virtual_width{640};
+    u32 virtual_height{360};
     bool vsync{true};
     bool validation{false};
     bool headless{false};
@@ -19,7 +21,9 @@ class IRenderer {
   public:
     virtual ~IRenderer() = default;
 
-    virtual void initialize(const RendererConfig& config, const MeshLibrary& library) = 0;
+    virtual void initialize(const RendererConfig& config,
+                            const MeshLibrary& library,
+                            const TextureOverrides* overrides = nullptr) = 0;
     virtual void shutdown() = 0;
     virtual void resize(u32 width, u32 height) = 0;
     virtual void render(Frame& frame) = 0;
@@ -29,7 +33,9 @@ class IRenderer {
 
 class NullRenderer final : public IRenderer {
   public:
-    void initialize(const RendererConfig& config, const MeshLibrary& library) override;
+    void initialize(const RendererConfig& config,
+                    const MeshLibrary& library,
+                    const TextureOverrides* overrides = nullptr) override;
     void shutdown() override;
     void resize(u32 width, u32 height) override;
     void render(Frame& frame) override;

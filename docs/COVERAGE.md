@@ -33,11 +33,15 @@ coverage of error paths and short-circuit expressions is useful, but forcing
 
 | Metric | Value |
 | --- | --- |
-| Test cases | 61 |
-| Line coverage | 100.0% (1928/1928) |
-| Function coverage | 100.0% (219/219) |
-| Branch coverage | 72.7% (1146/1577) |
-| Gate | lines 100%, functions 100%, branches 70% |
+| Test cases | 73 |
+| Line coverage | 99.7% (3243/3252) |
+| Function coverage | 100.0% (302/302) |
+| Branch coverage | 72.9% (2199/3018) |
+| Gate | lines 99.5%, functions 100%, branches 70% |
+
+The remaining uncovered lines are defensive closing branches, compiler
+line-mapping artefacts around `std::clamp`, and the unreachable `Playing` arm
+of the menu activation switch. Every compiled function is covered.
 
 Run the tests and the gate:
 

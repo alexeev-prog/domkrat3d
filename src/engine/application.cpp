@@ -2,6 +2,7 @@
 #include <chrono>
 #include <cmath>
 #include <string>
+#include <thread>
 
 #include "domkrat3d/engine/application.hpp"
 #include "domkrat3d/render/screenshot.hpp"
@@ -27,13 +28,23 @@ auto Application::run_windowed(Game& game) -> int {
         window = create_glfw_window(config_.window, logger_);
         game.on_start();
         renderer = std::make_unique<VulkanRenderer>(window->native_handle(), logger_);
+        const f32 initial_aspect =
+            static_cast<f32>(window->framebuffer_width()) / static_cast<f32>(std::max(window->framebuffer_height(), 1U));
+        const PostFxSettings initial_post = game.post_settings();
+        const VirtualSize initial_virtual =
+            compute_virtual_size(initial_aspect,
+                                 initial_post.virtual_height,
+                                 window->framebuffer_height(),
+                                 initial_post.render_scale);
         RendererConfig renderer_config{};
         renderer_config.width = window->framebuffer_width();
         renderer_config.height = window->framebuffer_height();
-        renderer_config.vsync = true;
+        renderer_config.virtual_width = initial_virtual.width;
+        renderer_config.virtual_height = initial_virtual.height;
+        renderer_config.vsync = config_.vsync;
         renderer_config.validation = config_.validation;
         renderer_config.headless = false;
-        renderer->initialize(renderer_config, game.mesh_library());
+        renderer->initialize(renderer_config, game.mesh_library(), game.texture_overrides());
 
         Frame frame;
         frame.post = config_.post;
@@ -44,15 +55,6 @@ auto Application::run_windowed(Game& game) -> int {
         while (!window->should_close()) {
             window->poll_events();
             InputState& input = window->input();
-            if (input.was_pressed(Key::Escape)) {
-                window->request_close();
-                break;
-            }
-            if (input.was_mouse_pressed(MouseButton::Left)) {
-                window->set_cursor_captured(true);
-            } else if (!input.is_mouse_down(MouseButton::Left) && window->cursor_captured()) {
-                window->set_cursor_captured(false);
-            }
 
             const u32 width = window->framebuffer_width();
             const u32 height = window->framebuffer_height();
@@ -69,10 +71,22 @@ auto Application::run_windowed(Game& game) -> int {
             delta = clamp(delta, 0.0F, 0.1F);
             elapsed += delta;
 
+            input.viewport_width = width;
+            input.viewport_height = height;
             game.update(input, delta);
+            if (game.wants_quit()) {
+                break;
+            }
+            if (game.wants_cursor_capture() && !window->cursor_captured()) {
+                window->set_cursor_captured(true);
+            } else if (!game.wants_cursor_capture() && window->cursor_captured()) {
+                window->set_cursor_captured(false);
+            }
 
             const f32 aspect = static_cast<f32>(width) / static_cast<f32>(height);
-            const VirtualSize virtual_size = compute_virtual_size(aspect, config_.post.virtual_height);
+            const PostFxSettings post = game.post_settings();
+            const VirtualSize virtual_size =
+                compute_virtual_size(aspect, post.virtual_height, height, post.render_scale);
             frame.context.time = elapsed;
             frame.context.delta_seconds = delta;
             frame.context.aspect = aspect;
@@ -81,7 +95,20 @@ auto Application::run_windowed(Game& game) -> int {
             frame.context.frame_index = frame_index;
             game.build_frame(frame);
             renderer->render(frame);
+            if (config_.stats && (frame_index % 120U) == 0U) {
+                logger_.info("frame ", frame_index,
+                             " fps=", 1.0F / std::max(delta, 1.0e-4F),
+                             " visible=", frame.stats.visible,
+                             " draws=", frame.stats.draw_calls,
+                             " tris=", frame.stats.triangles);
+            }
             ++frame_index;
+            if (config_.target_fps > 0U) {
+                const auto deadline =
+                    previous + std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+                                   std::chrono::duration<double>(1.0 / static_cast<double>(config_.target_fps)));
+                std::this_thread::sleep_until(deadline);
+            }
         }
 
         renderer->shutdown();
@@ -99,19 +126,22 @@ auto Application::run_headless(Game& game) -> int {
     try {
         game.on_start();
         VulkanRenderer renderer(nullptr, logger_);
-        RendererConfig renderer_config{};
-        renderer_config.width = config_.window.width;
-        renderer_config.height = config_.window.height;
-        renderer_config.vsync = false;
-        renderer_config.validation = config_.validation;
-        renderer_config.headless = true;
-        renderer.initialize(renderer_config, game.mesh_library());
-
-        const u32 frames = std::max(config_.headless_frames, 1U);
         const u32 width = std::max(config_.window.width, 1U);
         const u32 height = std::max(config_.window.height, 1U);
         const f32 aspect = static_cast<f32>(width) / static_cast<f32>(height);
-        const VirtualSize virtual_size = compute_virtual_size(aspect, config_.post.virtual_height);
+        const PostFxSettings post = game.post_settings();
+        const VirtualSize virtual_size =
+            compute_virtual_size(aspect, post.virtual_height, height, post.render_scale);
+        const u32 frames = std::max(config_.headless_frames, 1U);
+        RendererConfig renderer_config{};
+        renderer_config.width = width;
+        renderer_config.height = height;
+        renderer_config.virtual_width = virtual_size.width;
+        renderer_config.virtual_height = virtual_size.height;
+        renderer_config.vsync = false;
+        renderer_config.validation = config_.validation;
+        renderer_config.headless = true;
+        renderer.initialize(renderer_config, game.mesh_library(), game.texture_overrides());
 
         Frame frame;
         frame.post = config_.post;

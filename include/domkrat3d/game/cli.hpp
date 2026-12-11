@@ -12,11 +12,18 @@ struct CliOptions {
     bool headless{false};
     bool validation{false};
     bool help{false};
+    bool vsync{true};
+    bool stats{false};
+    bool menu{false};
+    bool settings{false};
+    u32 fps{0};
+    u32 level{0};
     u32 frames{1};
     u32 width{1280};
     u32 height{720};
     u64 seed{0x5EED5EEDULL};
     std::string screenshot_path;
+    std::string assets{"assets"};
     std::string preset{"ps2-wide"};
 };
 

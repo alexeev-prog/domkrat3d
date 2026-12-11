@@ -24,6 +24,14 @@ enum class Key : u8 {
     Left,
     Right,
     F12,
+    Tab,
+    P,
+    M,
+    F1,
+    Num1,
+    Num2,
+    Num3,
+    Num4,
     Count
 };
 
@@ -49,7 +57,11 @@ struct InputState {
 
     f32 mouse_delta_x{0.0F};
     f32 mouse_delta_y{0.0F};
+    f32 mouse_x{0.0F};
+    f32 mouse_y{0.0F};
     f32 wheel{0.0F};
+    u32 viewport_width{0};
+    u32 viewport_height{0};
     bool cursor_captured{false};
     bool quit{false};
 

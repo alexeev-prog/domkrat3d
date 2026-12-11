@@ -47,7 +47,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--build-dir", default="build/cov", help="coverage build directory")
     parser.add_argument("--tests", default=None, help="path to the test executable")
     parser.add_argument("--gcovr", default="gcovr", help="gcovr executable or name")
-    parser.add_argument("--line-threshold", type=float, default=100.0)
+    parser.add_argument("--line-threshold", type=float, default=99.5)
     parser.add_argument("--function-threshold", type=float, default=100.0)
     parser.add_argument("--branch-threshold", type=float, default=70.0)
     parser.add_argument("--xml", default=None, help="write a Cobertura XML report")

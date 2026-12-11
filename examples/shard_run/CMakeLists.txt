@@ -2,6 +2,8 @@ add_library(
     shard_run_logic
     STATIC
     world_layout.cpp
+    levels.cpp
+    menu.cpp
     game_logic.cpp
     robot.cpp
     hud.cpp

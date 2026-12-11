@@ -54,7 +54,8 @@ void CameraRig::update(f32 delta_seconds,
     const f32 delta = std::isfinite(delta_seconds) ? clamp(delta_seconds, 0.0F, 0.1F) : 0.0F;
 
     yaw_ = wrap_angle(yaw_ + (look_delta.x * config_.yaw_sensitivity));
-    pitch_ = clamp(pitch_ + (look_delta.y * config_.pitch_sensitivity), config_.min_pitch, config_.max_pitch);
+    const f32 pitch_delta = config_.invert_y ? -look_delta.y : look_delta.y;
+    pitch_ = clamp(pitch_ + (pitch_delta * config_.pitch_sensitivity), config_.min_pitch, config_.max_pitch);
 
     const Vec3 desired = target + desired_offset();
     smoothed_position_ = lerp(smoothed_position_, desired, smoothing_factor(config_.position_smoothing, delta));
@@ -72,7 +73,7 @@ void CameraRig::update(f32 delta_seconds,
         lerp(camera_.fov_y_degrees, target_fov_, smoothing_factor(config_.fov_smoothing, delta));
 
     trauma_ = std::max(0.0F, trauma_ - (config_.trauma_decay * delta));
-    const f32 shake = trauma_ * trauma_;
+    const f32 shake = config_.shake_enabled ? trauma_ * trauma_ : 0.0F;
     shake_time_ += delta * (6.0F + (10.0F * shake));
 
     const Vec3 shake_offset{(value_noise(shake_time_ * 1.7F, 11U) - 0.5F) * 2.0F * config_.shake_translation * shake,
@@ -93,6 +94,49 @@ void CameraRig::update(f32 delta_seconds,
                                 smoothing_factor(5.0F, delta));
     camera_.near_plane = 0.1F;
     camera_.far_plane = 200.0F;
+}
+
+void CameraRig::zoom(f32 steps) noexcept {
+    if (!std::isfinite(steps)) {
+        return;
+    }
+    set_distance(config_.distance - (steps * 0.45F));
+}
+
+void CameraRig::set_distance(f32 distance) noexcept {
+    if (!std::isfinite(distance)) {
+        return;
+    }
+    config_.distance = clamp(distance, config_.min_distance, config_.max_distance);
+}
+
+void CameraRig::set_fov(f32 fov) noexcept {
+    if (!std::isfinite(fov)) {
+        return;
+    }
+    config_.fov = clamp(fov, 35.0F, 90.0F);
+    config_.sprint_fov = clamp(config_.sprint_fov, config_.fov, 100.0F);
+    target_fov_ = config_.fov;
+}
+
+void CameraRig::set_sensitivity(f32 yaw_sensitivity, f32 pitch_sensitivity) noexcept {
+    if (std::isfinite(yaw_sensitivity) && yaw_sensitivity > 0.0F) {
+        config_.yaw_sensitivity = yaw_sensitivity;
+    }
+    if (std::isfinite(pitch_sensitivity) && pitch_sensitivity > 0.0F) {
+        config_.pitch_sensitivity = pitch_sensitivity;
+    }
+}
+
+void CameraRig::set_invert_y(bool invert) noexcept {
+    config_.invert_y = invert;
+}
+
+void CameraRig::set_shake_enabled(bool enabled) noexcept {
+    config_.shake_enabled = enabled;
+    if (!enabled) {
+        trauma_ = 0.0F;
+    }
 }
 
 }  // namespace dk

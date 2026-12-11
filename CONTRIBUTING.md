@@ -48,8 +48,8 @@ enforced by CI yet, but new code should match the existing style.
 
 - Every bug fix needs a regression test.
 - Every new public function in the portable core needs a test.
-- New branches should be exercised; the coverage gate requires 100% lines and
-  functions on portable sources.
+- New branches should be exercised; the coverage gate requires 99.5% lines and
+  100% functions on portable sources.
 - Run the gate:
 
 ```bash

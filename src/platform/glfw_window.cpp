@@ -50,6 +50,22 @@ auto map_key(int key) -> std::optional<Key> {
             return Key::Right;
         case GLFW_KEY_F12:
             return Key::F12;
+        case GLFW_KEY_TAB:
+            return Key::Tab;
+        case GLFW_KEY_P:
+            return Key::P;
+        case GLFW_KEY_M:
+            return Key::M;
+        case GLFW_KEY_F1:
+            return Key::F1;
+        case GLFW_KEY_1:
+            return Key::Num1;
+        case GLFW_KEY_2:
+            return Key::Num2;
+        case GLFW_KEY_3:
+            return Key::Num3;
+        case GLFW_KEY_4:
+            return Key::Num4;
         default:
             return std::nullopt;
     }
@@ -219,6 +235,8 @@ class GlfwWindow final : public IWindow {
         const double delta_y = y - self->last_cursor_y_;
         self->last_cursor_x_ = x;
         self->last_cursor_y_ = y;
+        self->input_.mouse_x = static_cast<f32>(x);
+        self->input_.mouse_y = static_cast<f32>(y);
         if (self->captured_) {
             self->input_.mouse_delta_x += static_cast<f32>(delta_x);
             self->input_.mouse_delta_y += static_cast<f32>(delta_y);

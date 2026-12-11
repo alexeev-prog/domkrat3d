@@ -77,7 +77,11 @@ The core never includes Vulkan, GLFW or platform headers.
   octahedron, rock, tree, arch, island, shadow quad) and
   `make_standard_library`.
 - `texture.hpp`: 128x192 RGBA atlas with six 64x64 tiles (checker, grass,
-  stone, sand, shadow, solid) and a 384x8 bitmap font atlas.
+  stone, sand, shadow, solid), a 384x8 bitmap font atlas and optional
+  `TextureOverrides` loaded from PPM files.
+- `obj_loader.hpp`: Wavefront OBJ parser with negative indices, polygon fans,
+  generated normals and `scale_mesh_to_fit`.
+- `image_loader.hpp`: P3/P6 PPM parser and nearest-neighbour texture resize.
 - `palette.hpp`: the single source of truth for the demo palette.
 
 Meshes are baked in model space and uploaded once. `MeshLibrary` owns them by
@@ -88,7 +92,10 @@ value; `MeshId` is a stable index into the library.
 - `Camera`: position, target, up, FOV, near/far, roll; produces view and
   projection matrices.
 - `CameraRig`: smoothed follow camera with yaw/pitch orbit, shoulder offset,
-  sprint FOV and trauma-based shake.
+  sprint FOV, zoom, sensitivity, invert-Y, optional trauma shake and
+  trauma-based shake.
+- `CameraCutscene`: sorted keyframes sampled with a smoothstep blend; used by
+  the example intro and victory sequences.
 - `Material`: texture tile, tint, emissive, UV scale, unlit and alpha flags.
 - `Scene`: camera, fog, directional light, up to eight point lights, instances.
 - `Scene::validate` checks finite values, non-zero directions and valid meshes;
@@ -105,13 +112,27 @@ The scene is a snapshot. The renderer reads it and does not own it.
 - `IRenderer`: the only renderer interface the application knows.
 - `NullRenderer`: counts frames, validates configuration, useful in tests.
 - `UiBatch`: batched quads and bitmap text in virtual screen coordinates.
-- `PostFxSettings`: PS2 presets and validation; virtual resolution calculation.
+- `PostFxSettings`: style presets (PS2, HD, clean, modern FHD/QHD/UHD,
+  cinematic), render scale, FXAA, sharpening, colour grading, tone mapping,
+  letterbox and validation; virtual resolution calculation with native mode.
 - `screenshot`: PPM writer for headless capture.
 
 ### game
 
 Game-facing portable helpers: input state, player controller, particles and CLI
 parsing. These are reusable but remain outside the renderer.
+
+### example
+
+`examples/shard_run` adds the presentation layer:
+
+- `levels.hpp/cpp`: three level themes and their `WorldStyle` definitions;
+- `menu.hpp/cpp`: `Screen` state, layouts, hit testing, settings values and
+  drawing for title, level select, pause, won/lost and settings;
+- `hud.hpp/cpp`: scaled HUD, compass, nearest-shard guidance, FPS/debug;
+- `shard_run_game.hpp/cpp`: level loading, cutscenes, mouse capture policy,
+  settings application, runtime asset loading and frame assembly;
+- `game_logic.hpp/cpp`: deterministic run state and shard pickup.
 
 ### engine (runtime)
 
@@ -159,7 +180,7 @@ Windowed and headless modes share one path:
 - Vulkan 1.1, classic `VkRenderPass`/`VkFramebuffer`, no dynamic rendering.
 - One graphics queue, two frames in flight.
 - Scene target: `R8G8B8A8_UNORM` colour + `D32_SFLOAT` depth at the virtual
-  resolution (default 640x360). Post upscales to the swapchain or headless
+  resolution (native for modern presets, PS2 sizes for retro presets). Post upscales to the swapchain or headless
   output with nearest sampling.
 - Pipelines: scene (depth write, cull), alpha (depth test, no write, blend),
   sky (fullscreen triangle, no depth), UI (virtual pixels, blend), post.
@@ -196,7 +217,7 @@ fullscreen triangle. The island is a normal culled instance.
 - All procedural content is derived from a `u64` seed.
 - `Random` is a pure function of its state; no `std::random_device`.
 - The simulation advances with the frame delta; fixed-step accumulation is a
-  future feature, not a 0.1.0 guarantee.
+  future feature, not a 0.2.0 guarantee.
 - Game logic has no pointer identity, hash-map iteration or wall-clock input.
 - The same seed and input sequence produce the same world, shard positions and
   prop layout. Tests assert this for the layout and logic.

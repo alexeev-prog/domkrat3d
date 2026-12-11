@@ -139,7 +139,16 @@ auto TextureData::sample_rgba(u32 x, u32 y) const noexcept -> Rgba {
             static_cast<f32>(packed & 0xFFU) / 255.0F};
 }
 
-auto make_texture_atlas() -> TextureData {
+auto TextureOverrides::empty() const noexcept -> bool {
+    for (const auto& tile : tiles) {
+        if (tile.has_value()) {
+            return false;
+        }
+    }
+    return true;
+}
+
+auto make_texture_atlas(const TextureOverrides* overrides) -> TextureData {
     TextureData texture;
     texture.width = kAtlasWidth;
     texture.height = kAtlasHeight;
@@ -153,7 +162,23 @@ auto make_texture_atlas() -> TextureData {
                     const u32 atlas_x = (column * kAtlasTileSize) + x;
                     const u32 atlas_y = (row * kAtlasTileSize) + y;
                     const u8 value = tile_pattern(tile, x, y);
-                    if (tile == TextureTile::Shadow) {
+                    if (overrides != nullptr && overrides->tiles[static_cast<usize>(tile)].has_value()) {
+                        const TextureData& source = *overrides->tiles[static_cast<usize>(tile)];
+                        const u32 source_x =
+                            source.width > 0U ? (x * source.width) / kAtlasTileSize : 0U;
+                        const u32 source_y =
+                            source.height > 0U ? (y * source.height) / kAtlasTileSize : 0U;
+                        if (source.valid()) {
+                            const u32 pixel = source.pixel(source_x, source_y);
+                            put_pixel(texture,
+                                      atlas_x,
+                                      atlas_y,
+                                      static_cast<u8>((pixel >> 24U) & 0xFFU),
+                                      static_cast<u8>((pixel >> 16U) & 0xFFU),
+                                      static_cast<u8>((pixel >> 8U) & 0xFFU),
+                                      static_cast<u8>(pixel & 0xFFU));
+                        }
+                    } else if (tile == TextureTile::Shadow) {
                         const f32 dx = (static_cast<f32>(x) - 32.0F) / 32.0F;
                         const f32 dy = (static_cast<f32>(y) - 32.0F) / 32.0F;
                         const f32 distance = std::sqrt((dx * dx) + (dy * dy));

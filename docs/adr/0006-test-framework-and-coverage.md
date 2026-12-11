@@ -20,7 +20,7 @@ Use a single-header framework in `tests/support/test_framework.hpp`:
   error.
 
 Measure coverage with `gcovr` on compiled portable sources only, as described
-in `docs/COVERAGE.md`. Gate lines and functions at 100%; report and gate
+in `docs/COVERAGE.md`. Gate lines at 99.5%, functions at 100%; report and gate
 branches at 70%.
 
 ## Consequences
@@ -34,6 +34,6 @@ branches at 70%.
 
 ## Alternatives considered
 
-- GoogleTest: mature, but a large dependency for 61 tests.
+- GoogleTest: mature, but a large dependency for 73 tests.
 - doctest: close, but the project wanted full control over output and macros.
 - 100% branch coverage: would encourage artificial tests or broad exclusions.

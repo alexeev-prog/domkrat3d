@@ -12,7 +12,7 @@
 - `glslc` or `glslangValidator` (shader compilation).
 - Optional: Doxygen, Graphviz, `gcovr`.
 
-Windows and macOS are not supported build targets for 0.1.0. The portable core
+Windows and macOS are not supported build targets for 0.2.0. The portable core
 should compile there, but the window and Vulkan setup are Linux-tested.
 
 ## Install dependencies
@@ -174,7 +174,7 @@ python3 tools/coverage_gate.py --build-dir build/cov
 ```
 
 The preset configures a runtime-free Debug build with `--coverage`. The gate
-requires 100% line and function coverage on portable sources. See
+requires 99.5% line and 100% function coverage on portable sources. See
 [docs/COVERAGE.md](docs/COVERAGE.md).
 
 ## Sanitizers
@@ -258,7 +258,7 @@ Run with `--validation` to enable Vulkan validation layers. Install
 
 The engine uses GLFW's default platform selection. If the compositor does not
 provide a usable Vulkan surface, try an X11 session; the window layer does not
-force a platform hint in 0.1.0.
+force a platform hint in 0.2.0.
 
 ### PPM is huge
 

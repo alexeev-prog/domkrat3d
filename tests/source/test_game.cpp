@@ -100,6 +100,27 @@ DK_TEST_CASE(game_cli_errors) {
     DK_REQUIRE(!parse({"--preset="}).ok);
     DK_REQUIRE(!parse({"--width", "7681"}).ok);
     DK_REQUIRE(!parse({"--height", "4321"}).ok);
+    DK_REQUIRE(!parse({"--no-vsync=1"}).ok);
+    DK_REQUIRE(!parse({"--stats=1"}).ok);
+    DK_REQUIRE(!parse({"--menu=1"}).ok);
+    DK_REQUIRE(!parse({"--settings=1"}).ok);
+    DK_REQUIRE(!parse({"--fps", "x"}).ok);
+    DK_REQUIRE(!parse({"--fps"}).ok);
+    DK_REQUIRE(!parse({"--level", "3"}).ok);
+    DK_REQUIRE(!parse({"--level"}).ok);
+    DK_REQUIRE(!parse({"--assets"}).ok);
+    DK_REQUIRE(!parse({"--assets="}).ok);
+
+    const CliParseResult extended = parse({"--no-vsync", "--stats", "--menu", "--settings", "--fps", "60",
+                                           "--level", "2", "--assets", "data"});
+    DK_REQUIRE(extended.ok);
+    DK_REQUIRE(!extended.options.vsync);
+    DK_REQUIRE(extended.options.stats);
+    DK_REQUIRE(extended.options.menu);
+    DK_REQUIRE(extended.options.settings);
+    DK_REQUIRE_EQ(extended.options.fps, 60U);
+    DK_REQUIRE_EQ(extended.options.level, 2U);
+    DK_REQUIRE_EQ(extended.options.assets, std::string("data"));
 }
 
 DK_TEST_CASE(game_input_edges) {
@@ -355,23 +376,56 @@ DK_TEST_CASE(game_post_fx) {
     DK_REQUIRE_EQ(std::string(to_string(Ps2Preset::Ps2Classic)), std::string("ps2-classic"));
     DK_REQUIRE_EQ(std::string(to_string(Ps2Preset::Ps2Wide)), std::string("ps2-wide"));
     DK_REQUIRE_EQ(std::string(to_string(Ps2Preset::CleanLowPoly)), std::string("clean-lowpoly"));
+    DK_REQUIRE_EQ(std::string(to_string(Ps2Preset::Ps2Hd)), std::string("ps2-hd"));
+    DK_REQUIRE_EQ(std::string(to_string(Ps2Preset::ModernFhd)), std::string("modern-fhd"));
+    DK_REQUIRE_EQ(std::string(to_string(Ps2Preset::ModernQhd)), std::string("modern-qhd"));
+    DK_REQUIRE_EQ(std::string(to_string(Ps2Preset::ModernUhd)), std::string("modern-uhd"));
+    DK_REQUIRE_EQ(std::string(to_string(Ps2Preset::Cinematic)), std::string("cinematic"));
     DK_REQUIRE_EQ(std::string(to_string(static_cast<Ps2Preset>(99))), std::string("ps2-wide"));
     DK_REQUIRE(parse_preset("ps2-classic") == Ps2Preset::Ps2Classic);
     DK_REQUIRE(parse_preset("clean-lowpoly") == Ps2Preset::CleanLowPoly);
     DK_REQUIRE(parse_preset("ps2-wide") == Ps2Preset::Ps2Wide);
+    DK_REQUIRE(parse_preset("ps2-hd") == Ps2Preset::Ps2Hd);
+    DK_REQUIRE(parse_preset("modern") == Ps2Preset::ModernFhd);
+    DK_REQUIRE(parse_preset("1080p") == Ps2Preset::ModernFhd);
+    DK_REQUIRE(parse_preset("qhd") == Ps2Preset::ModernQhd);
+    DK_REQUIRE(parse_preset("4k") == Ps2Preset::ModernUhd);
+    DK_REQUIRE(parse_preset("film") == Ps2Preset::Cinematic);
     DK_REQUIRE(parse_preset("unknown") == Ps2Preset::Ps2Wide);
+    DK_REQUIRE_EQ(preset_index(Ps2Preset::ModernUhd), 6U);
+    DK_REQUIRE(preset_at(7U) == Ps2Preset::Cinematic);
+    DK_REQUIRE(preset_at(99U) == Ps2Preset::Ps2Wide);
 
     const PostFxSettings classic = PostFxSettings::preset(Ps2Preset::Ps2Classic);
     const PostFxSettings wide = PostFxSettings::preset(Ps2Preset::Ps2Wide);
     const PostFxSettings clean = PostFxSettings::preset(Ps2Preset::CleanLowPoly);
+    const PostFxSettings hd = PostFxSettings::preset(Ps2Preset::Ps2Hd);
+    const PostFxSettings fhd = PostFxSettings::preset(Ps2Preset::ModernFhd);
+    const PostFxSettings qhd = PostFxSettings::preset(Ps2Preset::ModernQhd);
+    const PostFxSettings uhd = PostFxSettings::preset(Ps2Preset::ModernUhd);
+    const PostFxSettings cinematic = PostFxSettings::preset(Ps2Preset::Cinematic);
     DK_REQUIRE_EQ(classic.virtual_height, 448U);
     DK_REQUIRE_EQ(wide.virtual_height, 360U);
     DK_REQUIRE_EQ(clean.virtual_height, 540U);
+    DK_REQUIRE_EQ(hd.virtual_height, 720U);
+    DK_REQUIRE_EQ(fhd.virtual_height, 1080U);
+    DK_REQUIRE_EQ(qhd.virtual_height, 1440U);
+    DK_REQUIRE_EQ(uhd.virtual_height, 2160U);
+    DK_REQUIRE_EQ(cinematic.virtual_height, 1080U);
     DK_REQUIRE_EQ(clean.snap_strength, 0.0F);
     DK_REQUIRE(!clean.dither);
+    DK_REQUIRE(!fhd.dither);
+    DK_REQUIRE(fhd.fxaa > 0.0F);
+    DK_REQUIRE(cinematic.letterbox > 0.0F);
+    DK_REQUIRE(cinematic.tone_map);
     DK_REQUIRE(wide.validate());
     DK_REQUIRE(classic.validate());
     DK_REQUIRE(clean.validate());
+    DK_REQUIRE(hd.validate());
+    DK_REQUIRE(fhd.validate());
+    DK_REQUIRE(qhd.validate());
+    DK_REQUIRE(uhd.validate());
+    DK_REQUIRE(cinematic.validate());
 
     PostFxSettings bad = wide;
     bad.virtual_height = 100U;
@@ -412,6 +466,24 @@ DK_TEST_CASE(game_post_fx) {
     bad = wide;
     bad.color_levels = 1U;
     DK_REQUIRE(!bad.validate());
+    bad = wide;
+    bad.render_scale = 0.25F;
+    DK_REQUIRE(!bad.validate());
+    bad = wide;
+    bad.fxaa = 2.0F;
+    DK_REQUIRE(!bad.validate());
+    bad = wide;
+    bad.sharpening = -1.0F;
+    DK_REQUIRE(!bad.validate());
+    bad = wide;
+    bad.saturation = 3.0F;
+    DK_REQUIRE(!bad.validate());
+    bad = wide;
+    bad.contrast = 0.25F;
+    DK_REQUIRE(!bad.validate());
+    bad = wide;
+    bad.letterbox = 0.5F;
+    DK_REQUIRE(!bad.validate());
     std::string validation_error;
     DK_REQUIRE(!bad.validate(&validation_error));
     DK_REQUIRE(!validation_error.empty());
@@ -423,9 +495,18 @@ DK_TEST_CASE(game_post_fx) {
     DK_REQUIRE_EQ(standard.width, 640U);
     DK_REQUIRE_EQ(standard.height, 360U);
     DK_REQUIRE_EQ(compute_virtual_size(4.0F / 3.0F, 360U).width, 480U);
-    DK_REQUIRE_EQ(compute_virtual_size(0.0F, 0U).width, 240U);
-    DK_REQUIRE_EQ(compute_virtual_size(100.0F, 5000U).width, 1024U);
+    DK_REQUIRE_EQ(compute_virtual_size(0.0F, 0U).width, 1080U);
+    DK_REQUIRE_EQ(compute_virtual_size(100.0F, 5000U).width, 5120U);
     DK_REQUIRE(compute_virtual_size(1.777F, 361U).width % 2U == 0U);
+    const VirtualSize full_hd = compute_virtual_size(16.0F / 9.0F, 1080U, 1080U);
+    DK_REQUIRE_EQ(full_hd.width, 1920U);
+    DK_REQUIRE_EQ(full_hd.height, 1080U);
+    const VirtualSize quarter = compute_virtual_size(16.0F / 9.0F, 1080U, 1080U, 0.5F);
+    DK_REQUIRE_EQ(quarter.width, 960U);
+    DK_REQUIRE_EQ(quarter.height, 540U);
+    const VirtualSize native = compute_virtual_size(16.0F / 9.0F, 0U, 1440U);
+    DK_REQUIRE_EQ(native.height, 1440U);
+    DK_REQUIRE_EQ(native.width, 2560U);
 }
 
 DK_TEST_CASE(game_screenshot_streams) {

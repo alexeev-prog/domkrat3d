@@ -1,5 +1,7 @@
 #pragma once
 
+#include <array>
+#include <optional>
 #include <vector>
 
 #include "domkrat3d/core/color.hpp"
@@ -26,8 +28,14 @@ inline constexpr u32 kAtlasRows = 3;
 inline constexpr u32 kAtlasWidth = kAtlasTileSize * kAtlasColumns;
 inline constexpr u32 kAtlasHeight = kAtlasTileSize * kAtlasRows;
 
+struct TextureOverrides {
+    std::array<std::optional<TextureData>, 6> tiles{};
+
+    [[nodiscard]] auto empty() const noexcept -> bool;
+};
+
 [[nodiscard]] auto tile_pattern(TextureTile tile, u32 x, u32 y) -> u8;
-[[nodiscard]] auto make_texture_atlas() -> TextureData;
+[[nodiscard]] auto make_texture_atlas(const TextureOverrides* overrides = nullptr) -> TextureData;
 [[nodiscard]] auto atlas_tile_uv(TextureTile tile) noexcept -> Vec2;
 
 struct Glyph {

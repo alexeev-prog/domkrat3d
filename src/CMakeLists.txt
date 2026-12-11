@@ -7,12 +7,15 @@ set(
     assets/mesh.cpp
     assets/mesh_factory.cpp
     assets/texture.cpp
+    assets/obj_loader.cpp
+    assets/image_loader.cpp
     game/cli.cpp
     game/input.cpp
     game/particles.cpp
     game/player.cpp
     scene/camera.cpp
     scene/camera_rig.cpp
+    scene/camera_cutscene.cpp
     scene/culling.cpp
     scene/scene.cpp
     render/frame.cpp

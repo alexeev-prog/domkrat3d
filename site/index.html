@@ -15,9 +15,10 @@
             <span class="eyebrow">C++20 · Vulkan 1.1 · PS2 low-poly</span>
             <h1>Domkrat<span>3D</span></h1>
             <p class="lede">
-                A compact engine that renders like it is 2002: 640x360 frames,
-                64x64 textures, vertex snapping, affine warping and a warm dusk
-                palette. Built to be read, tested and extended.
+                A compact engine with a PS2 low-poly soul and a modern render
+                path: native FHD/2K/4K, mouse look, three levels, cutscenes,
+                menus and runtime OBJ/PPM assets. Built to be read, tested and
+                extended.
             </p>
             <div class="actions">
                 <a class="button primary" href="docs/index.html">Read the docs</a>
@@ -27,16 +28,16 @@
             <ul class="pill-list">
                 <li>Vulkan 1.1</li>
                 <li>Headless rendering</li>
-                <li>61 tests</li>
-                <li>100% line coverage</li>
+                <li>73 tests</li>
+                <li>99.7% line coverage</li>
                 <li>GPL-3.0</li>
             </ul>
         </div>
         <figure class="hero-shot">
-            <img src="assets/shard-run-1280x720.png" alt="Shard Run gameplay: a low-poly robot on a floating island collecting cyan shards" width="1280" height="720">
+            <img src="assets/shard-run-1280x720.png" alt="Shard Run gameplay: a low-poly robot on a floating island collecting cyan shards with a compass HUD" width="1280" height="720">
             <figcaption>
-                <span>Shard Run / ps2-wide</span>
-                <span>1280x720 capture, 640x360 internal</span>
+                <span>Shard Run / modern-fhd</span>
+                <span>1280x720 capture, native FHD internal</span>
             </figcaption>
         </figure>
     </div>
@@ -85,16 +86,16 @@
     <section class="wrap">
         <div class="section-head">
             <h2>The look</h2>
-            <p>Two presets share the geometry. The wide preset is the default; the clean preset is for reading the scene without CRT artefacts.</p>
+            <p>Every preset shares the low-poly geometry. PS2 presets add the CRT crunch; modern presets render at native FHD/2K/4K with linear textures and FXAA; cinematic adds letterbox and tone mapping.</p>
         </div>
         <div class="shots">
             <figure>
-                <img src="assets/shard-run-1280x720.png" alt="PS2-wide preset with dither, scanlines and warm fog" width="1280" height="720">
-                <figcaption>ps2-wide: 640x360 internal, dither, scanlines, barrel, grain</figcaption>
+                <img src="assets/shard-run-1280x720.png" alt="Modern FHD preset with linear textures and a compass HUD" width="1280" height="720">
+                <figcaption>modern-fhd: native 1920x1080, FXAA, linear atlas, compass HUD</figcaption>
             </figure>
             <figure>
-                <img src="assets/shard-run-clean-1280x720.png" alt="Clean low-poly preset without CRT effects" width="1280" height="720">
-                <figcaption>clean-lowpoly: 960x540 internal, no dither or scanlines</figcaption>
+                <img src="assets/shard-run-ps2-640x360.png" alt="PS2-wide preset with dither, scanlines and warm fog" width="640" height="360">
+                <figcaption>ps2-wide: 640x360 internal, dither, scanlines, barrel, grain</figcaption>
             </figure>
         </div>
         <table aria-label="Preset parameters">
@@ -137,7 +138,7 @@ cmake --build --preset runtime
                 <h3>Controls</h3>
                 <p><code>WASD</code> move, <code>Space</code> jump, <code>Shift</code> sprint, <code>Q/E</code> or left-drag to look, <code>Enter</code> start, <code>R</code> restart, <code>Esc</code> quit.</p>
                 <h3 style="margin-top:18px">Platform</h3>
-                <p>Linux is the supported target for 0.1.0. The core is portable; Vulkan and GLFW are the runtime boundary.</p>
+                <p>Linux is the supported target for 0.2.0. The core is portable; Vulkan and GLFW are the runtime boundary.</p>
             </div>
         </div>
     </section>
@@ -165,7 +166,7 @@ cmake --build --preset runtime
 
 <footer>
     <div class="wrap">
-        <span>Domkrat3D 0.1.0 · GPL-3.0 · C++20 / Vulkan 1.1</span>
+        <span>Domkrat3D 0.2.0 · GPL-3.0 · C++20 / Vulkan 1.1</span>
         <span><a href="docs/index.html">Documentation</a> · <a href="https://github.com/alexeev-prog/domkrat3d">Source</a></span>
     </div>
 </footer>

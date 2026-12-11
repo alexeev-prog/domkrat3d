@@ -6,7 +6,7 @@ endif()
 
 project(
     domkrat3d
-    VERSION 0.1.0
+    VERSION 0.2.0
     DESCRIPTION "A small Vulkan engine with a PS2-era low-poly soul"
     HOMEPAGE_URL "https://github.com/alexeev-prog/domkrat3d"
     LANGUAGES CXX

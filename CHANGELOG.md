@@ -4,6 +4,43 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project follows [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] - 2026-12-11
+
+### Added
+
+- Native FHD/2K/4K rendering with render scale, `modern-fhd`, `modern-qhd`,
+  `modern-uhd` and `cinematic` presets.
+- FXAA, sharpening, saturation/contrast grading, ACES tone mapping, letterbox
+  and linear atlas sampling for modern presets.
+- Three levels with distinct palettes, layouts, fog and sky: Dusk Isle, Frost
+  Reef and Ember Caldera.
+- Title, level select, pause and settings screens with keyboard and mouse
+  navigation; 17 live settings rows.
+- Intro and victory camera cutscenes.
+- Mouse look with cursor capture, wheel zoom, adjustable camera distance, FOV,
+  sensitivity, invert-Y and shake.
+- Compass HUD, nearest-shard distance, level name, FPS and debug statistics.
+- Runtime loading of Wavefront OBJ models and P3/P6 PPM textures from
+  `--assets`; sample shard model and stone texture.
+- `--no-vsync`, `--fps`, `--stats`, `--level`, `--menu`, `--settings` and
+  `--assets` CLI options.
+- Shard pickup assist: 1.9 m horizontal / 2.6 m vertical radius, layout nudging
+  so shards cannot end up inside props, and regression tests across seeds.
+
+### Changed
+
+- The default `ShardRunGame` no longer quits on Escape; Escape pauses or
+  releases the mouse, and the menu provides Quit.
+- HUD and menu layout scale with virtual resolution instead of assuming 640x360.
+- Renderer statistics now include CPU cull time and draw calls.
+- The coverage gate is 99.5% lines / 100% functions / 70% branches; all
+  compiled functions are covered.
+
+### Fixed
+
+- The last shards in a run could not be collected when they spawned close to
+  props; pickup radius, vertical tolerance and layout validation were fixed.
+
 ## [0.1.0] - 2026-06-01
 
 ### Added
@@ -56,4 +93,5 @@ and the project follows [Semantic Versioning](https://semver.org/).
   scripts that targeted the prototype.
 - Stale build instructions and the outdated CI workflow.
 
+[0.2.0]: https://github.com/alexeev-prog/domkrat3d/releases/tag/v0.2.0
 [0.1.0]: https://github.com/alexeev-prog/domkrat3d/releases/tag/v0.1.0

@@ -15,7 +15,9 @@ class VulkanRenderer final : public IRenderer {
     VulkanRenderer(const VulkanRenderer&) = delete;
     auto operator=(const VulkanRenderer&) -> VulkanRenderer& = delete;
 
-    void initialize(const RendererConfig& config, const MeshLibrary& library) override;
+    void initialize(const RendererConfig& config,
+                    const MeshLibrary& library,
+                    const TextureOverrides* overrides = nullptr) override;
     void shutdown() override;
     void resize(u32 width, u32 height) override;
     void render(Frame& frame) override;

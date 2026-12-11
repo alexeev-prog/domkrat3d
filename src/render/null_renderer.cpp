@@ -2,8 +2,11 @@
 
 namespace dk {
 
-void NullRenderer::initialize(const RendererConfig& config, const MeshLibrary& library) {
+void NullRenderer::initialize(const RendererConfig& config,
+                              const MeshLibrary& library,
+                              const TextureOverrides* overrides) {
     static_cast<void>(library);
+    static_cast<void>(overrides);
     config_ = config;
     width_ = config.width;
     height_ = config.height;

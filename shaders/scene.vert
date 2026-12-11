@@ -18,6 +18,7 @@ layout(set = 0, binding = 0, std140) uniform SceneUbo {
     vec4 lightColors[8];
     vec4 misc;
     vec4 misc2;
+    vec4 skyZenith;
 } ubo;
 
 layout(push_constant) uniform Push {

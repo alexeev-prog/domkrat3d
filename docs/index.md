@@ -2,7 +2,7 @@
 
 A small C++20/Vulkan engine with a PlayStation 2-era low-poly soul.
 
-This site documents the public API and the design of version 0.1.0. Start with
+This site documents the public API and the design of version 0.2.0. Start with
 the pages below, then browse the namespaces and classes.
 
 ## Design documents
@@ -12,6 +12,8 @@ the pages below, then browse the namespaces and classes.
   backend, determinism.
 - [PS2 style guide](ps2_style.html) — visual rules, palette, presets,
   what to avoid.
+- [Gameplay, levels and UI](gameplay.html) — screen flow, levels, cutscenes,
+  settings and runtime assets.
 - [Testing and coverage](coverage.html) — scope, gate, test layers.
 ## Architecture decisions
 
@@ -31,15 +33,18 @@ the pages below, then browse the namespaces and classes.
 | `domkrat3d/core/geometry.hpp` | rays, planes, spheres, AABBs, frustum |
 | `domkrat3d/assets/mesh.hpp` | mesh data and mesh library |
 | `domkrat3d/assets/mesh_factory.hpp` | procedural primitives |
-| `domkrat3d/assets/texture.hpp` | atlas, font atlas, glyph lookup |
+| `domkrat3d/assets/texture.hpp` | atlas, texture overrides, font atlas |
+| `domkrat3d/assets/obj_loader.hpp` | Wavefront OBJ loading |
+| `domkrat3d/assets/image_loader.hpp` | P3/P6 PPM loading |
 | `domkrat3d/assets/palette.hpp` | demo palette |
 | `domkrat3d/scene/camera.hpp` | camera and view-projection |
 | `domkrat3d/scene/camera_rig.hpp` | smoothed third-person camera |
+| `domkrat3d/scene/camera_cutscene.hpp` | keyframed camera sequences |
 | `domkrat3d/scene/scene.hpp` | scene snapshot, lights, fog |
 | `domkrat3d/scene/culling.hpp` | draw list and frustum culling |
 | `domkrat3d/render/frame.hpp` | frame, context, statistics |
 | `domkrat3d/render/renderer.hpp` | renderer interface and null backend |
-| `domkrat3d/render/post_fx.hpp` | PS2 presets and virtual resolution |
+| `domkrat3d/render/post_fx.hpp` | style presets, modern post settings and resolution |
 | `domkrat3d/render/ui.hpp` | batched quads and bitmap text |
 | `domkrat3d/game/*` | input, player, particles, CLI |
 | `domkrat3d/engine/application.hpp` | windowed and headless loop |

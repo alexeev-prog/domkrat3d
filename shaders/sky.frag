@@ -16,13 +16,20 @@ layout(set = 0, binding = 0, std140) uniform SceneUbo {
     vec4 lightColors[8];
     vec4 misc;
     vec4 misc2;
+    vec4 skyZenith;
 } ubo;
+
+float hash12(vec2 value) {
+    vec3 p3 = fract(vec3(value.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+}
 
 void main() {
     vec4 world = ubo.invViewProj * vec4(vNdc, 1.0, 1.0);
     vec3 direction = normalize((world.xyz / world.w) - ubo.cameraPos.xyz);
 
-    vec3 zenith = vec3(0.075, 0.045, 0.16);
+    vec3 zenith = ubo.skyZenith.rgb;
     vec3 horizon = ubo.fogColor.rgb;
     float height = clamp(direction.y, -1.0, 1.0);
     float gradient = smoothstep(0.0, 0.22, height);
@@ -33,6 +40,11 @@ void main() {
     float sunGlow = pow(max(dot(direction, sunDirection), 0.0), 14.0);
     color += ubo.sunColor.rgb * (sunDisc * 1.6 + sunGlow * 0.10);
 
-    color += horizon * (exp(-abs(height) * 18.0) * 0.035);
+    color += horizon * (exp(-abs(height) * 18.0) * 0.045);
+
+    vec3 star_cell = floor(direction * 180.0);
+    float star = step(0.9975, hash12(star_cell.xy + star_cell.z)) * smoothstep(0.02, 0.25, height);
+    color += vec3(0.72, 0.82, 1.0) * star * 0.55;
+
     outColor = vec4(color, 1.0);
 }

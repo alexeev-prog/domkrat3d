@@ -18,6 +18,7 @@ enum class GamePhase : dk::u8 { Title = 0, Playing, Won, Lost };
 struct GameConfig {
     dk::f32 duration{90.0F};
     dk::u32 shard_count{8U};
+    WorldStyle style{};
 };
 
 struct Shard {
@@ -50,6 +51,9 @@ class ShardRunLogic {
     }
     [[nodiscard]] auto player() const noexcept -> const dk::Player& {
         return player_;
+    }
+    [[nodiscard]] auto rig() noexcept -> dk::CameraRig& {
+        return rig_;
     }
     [[nodiscard]] auto rig() const noexcept -> const dk::CameraRig& {
         return rig_;

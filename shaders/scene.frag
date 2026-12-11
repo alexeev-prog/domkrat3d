@@ -21,16 +21,18 @@ layout(set = 0, binding = 0, std140) uniform SceneUbo {
     vec4 lightColors[8];
     vec4 misc;
     vec4 misc2;
+    vec4 skyZenith;
 } ubo;
 
 layout(set = 0, binding = 1) uniform sampler2D atlas;
+layout(set = 0, binding = 2) uniform sampler2D atlasLinear;
 
 layout(location = 0) out vec4 outColor;
 
 void main() {
     vec2 affineUv = vAffineUv / max(vAffineW, 0.0001);
     vec2 uv = mix(vUv, affineUv, clamp(ubo.misc2.w, 0.0, 1.0));
-    vec4 texel = texture(atlas, uv);
+    vec4 texel = ubo.skyZenith.w > 0.5 ? texture(atlasLinear, uv) : texture(atlas, uv);
 
     vec3 color = vColor * texel.rgb;
     color += vColor * vEmissive * 0.35;

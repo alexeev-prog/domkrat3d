@@ -6,26 +6,44 @@ A small C++20/Vulkan engine with a PlayStation 2-era low-poly soul.
 [![Pages](https://github.com/alexeev-prog/domkrat3d/actions/workflows/pages.yml/badge.svg)](https://alexeev-prog.github.io/domkrat3d/)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 
-Domkrat3D renders a deliberately constrained world: 640x360 virtual frames,
-64x64 textures, flat-shaded geometry, vertex snapping, affine texture warping,
-Bayer dithering, fog and a warm dusk palette. It is small enough to read and
-complete enough to run a playable third-person game.
+Domkrat3D renders a deliberately constrained world with a modern render path:
+native FHD/2K/4K targets, 64x64 textures, flat-shaded geometry, optional vertex
+snapping, affine texture warping, Bayer dithering, fog and three hand-tuned
+level palettes. It is small enough to read and complete enough to run a playable
+third-person game with menus, cutscenes and settings.
 
-![Shard Run running on the PS2-wide preset](docs/shard-run-1280x720.png)
+![Shard Run running on the modern FHD preset](docs/shard-run-modern-1280x720.png)
 
 ## Features
 
-- Vulkan 1.1 renderer with a scene pass, sky, alpha pass, UI pass and a
-  full-screen post pass.
+- Vulkan 1.1 renderer with scene, sky, alpha, UI and post passes, two frames in
+  flight, swapchain and offscreen output.
+- Native FHD/2K/4K rendering with a render-scale control; no mandatory 640x360
+  target any more.
 - Portable core: maths, geometry, procedural meshes, texture atlas, camera rig,
   scene culling, input, player controller, particles and UI.
-- Deterministic example game, **Shard Run**: collect eight shards on a floating
-  island before the timer expires.
-- PS2 presets: `ps2-classic`, `ps2-wide` (default), `clean-lowpoly`.
+- Mouse look with capture, wheel zoom, sprint FOV, trauma shake and fully
+  adjustable camera settings (distance, FOV, sensitivity, invert, shake).
+- Three deterministic levels with distinct palettes, layouts, fog and sky:
+  **Dusk Isle**, **Frost Reef** and **Ember Caldera**.
+- Title screen, level select, pause menu and a settings screen for style
+  presets, render scale, FXAA, sharpening, bloom, vignette, grain, scanlines,
+  chromatic aberration, letterbox, tone mapping, camera and mouse controls.
+- Intro and victory camera cutscenes, skippable with a click or Enter.
+- HUD with score, timer, shard pips, level name, compass and nearest-shard
+  guidance; `F1` shows frame statistics.
+- Runtime asset loading: Wavefront OBJ models and PPM textures from
+  `--assets DIR` (default `assets/`), with procedural fallbacks.
+- Style presets: `ps2-classic`, `ps2-wide` (default), `ps2-hd`,
+  `clean-lowpoly`, `modern-fhd`, `modern-qhd`, `modern-uhd`, `cinematic`.
+- Modern post path: FXAA, sharpening, colour grading, ACES tone mapping,
+  letterbox, linear texture filtering for modern presets.
+- Performance controls: vsync toggle, frame-rate cap, render scale, frustum
+  culling, mesh-major sorting, reserved frame buffers and live frame statistics.
 - Windowed and headless modes. Headless mode renders a fixed number of frames
   and writes a PPM screenshot, which makes the renderer testable in CI.
-- 61 tests, 100% line and function coverage of the portable code, sanitizer
-  build, `-Werror` in CI.
+- 73 tests, 99.7% line and 100% function coverage of the portable code,
+  sanitizer build, `-Werror` in CI.
 - Documentation in `docs/`, Doxygen API reference, GitHub Pages deployment.
 
 ## Requirements
@@ -74,14 +92,19 @@ cmake -S . -B build/runtime -G Ninja \
 | `W`, `A`, `S`, `D` | Move |
 | `Space` | Jump / confirm |
 | `Left Shift` | Sprint |
-| `Q`, `E` | Rotate camera |
-| Left mouse drag | Look around |
-| `Enter` | Start |
-| `R` | Restart |
-| `Esc` | Quit |
+| Mouse | Look around (after capture) |
+| Mouse wheel | Zoom the camera |
+| `Q`, `E` | Rotate camera without the mouse |
+| `Enter` | Confirm / start |
+| `Esc` | Pause, release the mouse, or go back |
+| `R` | Restart the current level |
+| `F1` | Toggle frame statistics |
+| `P` | Pause |
 
-Collect all eight cyan shards before the timer reaches zero. The HUD shows the
-shard count, the remaining time, shard pips and the best time for the session.
+Click in the game to capture the mouse; `Esc` releases it and opens the pause
+menu. The HUD shows the shard count, timer, shard pips, a compass and the
+distance to the nearest remaining shard. Collect every shard before the timer
+reaches zero. Level best times are kept for the session.
 
 ## Presets and headless rendering
 
@@ -89,19 +112,31 @@ shard count, the remaining time, shard pips and the best time for the session.
 # PS2-wide, 1280x720 window
 ./shard_run
 
-# Classic 448-line look
-./shard_run --preset ps2-classic
+# Native FHD, 2K or 4K
+./shard_run --preset modern-fhd
+./shard_run --preset modern-qhd
+./shard_run --preset modern-uhd
 
-# Clean low-poly, no CRT effects
+# Classic 448-line look and clean low-poly
+./shard_run --preset ps2-classic
+./shard_run --preset ps2-hd
 ./shard_run --preset clean-lowpoly
 
-# Render 120 frames offscreen and save a screenshot
-./shard_run --headless --frames 120 --width 1280 --height 720 \
-  --screenshot /tmp/shard_run.ppm
+# Start a specific level and cap the frame rate
+./shard_run --level 2 --fps 144
+
+# Render 120 frames offscreen at FHD and save a screenshot
+./shard_run --headless --frames 120 --width 1920 --height 1080 \
+  --preset modern-fhd --screenshot /tmp/shard_run.ppm
+
+# Capture the title or settings screen headlessly
+./shard_run --headless --menu --settings --frames 30 \
+  --screenshot /tmp/settings.ppm
 ```
 
-`--seed N` changes the world layout deterministically. `--validation` enables
-Vulkan validation layers. Run `--help` for the full list.
+`--seed N` changes the world layout deterministically, `--assets DIR` points at
+OBJ/PPM assets, `--no-vsync` disables vsync, `--stats` logs frame statistics and
+`--validation` enables Vulkan validation layers. Run `--help` for everything.
 
 PPM is used because it needs no image library. Convert it with ImageMagick or
 `pnmtopng` if you need PNG:
@@ -114,14 +149,15 @@ convert /tmp/shard_run.ppm /tmp/shard_run.png
 
 ```
 include/domkrat3d/   public headers
+assets/              sample OBJ model and PPM texture loaded at runtime
 src/core/            maths, geometry, random, time, log, error
-src/assets/          meshes, atlas, palette
-src/scene/           camera, camera rig, scene, culling
+src/assets/          meshes, OBJ/PPM loaders, atlas, palette
+src/scene/           camera, camera rig, cutscenes, scene, culling
 src/render/          frame, renderer interface, UI, post settings, PPM
 src/game/            input, player, particles, CLI
 src/engine/          application loop and Vulkan backend
 src/platform/        GLFW window
-examples/shard_run/  deterministic example game
+examples/shard_run/  example game: levels, menus, HUD, settings, cutscenes
 shaders/             GLSL 450 scene, sky, UI and post shaders
 tests/               unit and demo tests
 tools/               shader embedding and coverage gate
@@ -133,11 +169,12 @@ site/                static landing page for GitHub Pages
 
 The portable core has no Vulkan dependency. A game implements `dk::Game` and
 fills a `dk::Frame` with a `Scene`, a `UiBatch` and `PostFxSettings`.
-`Application` owns the loop and hands the frame to an `IRenderer`. The Vulkan
-backend validates the scene, culls instances into a `DrawList`, records the
-scene and post passes with two frames in flight, and either presents to the
-swapchain or reads back an offscreen image. Meshes and textures are generated
-at startup; shaders are compiled to SPIR-V at build time. See
+`Application` owns the loop, handles mouse capture and frame pacing, and hands
+the frame to an `IRenderer`. The Vulkan backend validates the scene, culls
+instances into a `DrawList`, records the scene and post passes with two frames
+in flight, and either presents to the swapchain or reads back an offscreen
+image. Meshes are procedural or loaded from OBJ; the texture atlas can be
+overridden from PPM files; shaders are compiled to SPIR-V at build time. See
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full picture.
 
 ## Testing and coverage
@@ -148,7 +185,7 @@ cmake --build --preset coverage
 python3 tools/coverage_gate.py --build-dir build/cov
 ```
 
-The gate requires 100% line and function coverage of the compiled portable
+The gate requires 99.5% line and 100% function coverage of the compiled portable
 sources (`src/` and `examples/shard_run`). The Vulkan backend is exercised by
 the headless smoke test instead. The rationale and exclusion policy are in
 [docs/COVERAGE.md](docs/COVERAGE.md).
@@ -165,6 +202,7 @@ ctest --preset sanitize --output-on-failure
 
 - [Plan](docs/PLAN.md)
 - [Architecture](docs/ARCHITECTURE.md)
+- [Level and UI flow](docs/GAMEPLAY.md)
 - [PS2 style guide](docs/PS2_STYLE.md)
 - [Testing and coverage](docs/COVERAGE.md)
 - [Architecture decision records](docs/adr/README.md)
@@ -176,9 +214,10 @@ The API reference is generated by Doxygen and published at
 
 ## Status
 
-Version 0.1.0 is an engine slice, not a production framework. The public API
-may change between minor versions. Linux is the supported platform; the core
-is portable, but Windows and macOS builds are not part of the 0.1.0 contract.
+Version 0.2.0 is a feature-complete engine slice, not a production framework.
+The public API may change between minor versions. Linux is the supported
+platform; the core is portable, but Windows and macOS builds are not part of
+the 0.2.0 contract.
 
 ## Licence
 

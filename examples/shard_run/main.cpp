@@ -41,15 +41,23 @@ auto main(int argc, char** argv) -> int {
     config.validation = parsed.options.validation;
     config.headless_frames = parsed.options.frames;
     config.screenshot_path = parsed.options.screenshot_path;
+    config.vsync = parsed.options.vsync;
+    config.target_fps = parsed.options.fps;
+    config.stats = parsed.options.stats;
     config.post = post;
 
     dk::ConsoleSink console;
     dk::Logger logger(dk::LogLevel::Info);
     logger.add_sink(&console);
-    logger.info("domkrat3d 0.1 // ", parsed.options.headless ? "headless" : "windowed");
+    logger.info("domkrat3d 0.2 // ", parsed.options.headless ? "headless" : "windowed");
     logger.info("preset: ", dk::to_string(dk::parse_preset(parsed.options.preset)));
 
-    shard_run::ShardRunGame game(parsed.options.seed, post, parsed.options.headless);
+    const bool auto_start = parsed.options.headless && !parsed.options.menu;
+    shard_run::ShardRunGame game(parsed.options.seed, post, auto_start, parsed.options.assets);
+    game.set_initial_level(parsed.options.level);
+    if (parsed.options.settings) {
+        game.set_initial_screen(shard_run::Screen::Settings);
+    }
     dk::Application application(config, logger);
     return application.run(game);
 }

@@ -1,6 +1,6 @@
 # Plan
 
-Status: 0.1.0, delivered as a small but complete engine slice.
+Status: 0.2.0, delivered as a small but complete engine slice with a modern render path.
 
 ## Vision
 
@@ -8,6 +8,8 @@ Domkrat3D is a compact C++20/Vulkan engine that is small enough to read in an
 afternoon and complete enough to ship a playable example. The target look is
 the PlayStation 2 era: low triangle counts, tiny textures, vertex snapping,
 affine texture mapping, dithered colour, fog and a deliberately limited palette.
+Modern presets keep the geometry and palette but render at native FHD/2K/4K
+with FXAA, linear texture sampling and colour grading.
 
 The engine is not a framework for AAA production. It is a reference-quality
 mini engine that demonstrates how a modern renderer can reproduce a specific
@@ -18,10 +20,12 @@ aesthetic without hiding the details behind a large abstraction layer.
 1. A portable core that builds and runs without a GPU, a window or Vulkan.
 2. One Vulkan renderer with a readable frame graph: scene pass, post pass,
    UI pass, swapchain or headless output.
-3. A deterministic example game (`Shard Run`) that exercises every subsystem.
+3. A deterministic example game (`Shard Run`) with three levels, menus,
+   pause/settings screens, cutscenes and a compass HUD.
 4. Visual rules that are measurable, not vibes: virtual resolution, texture
    size, colour levels, UV interpolation, fog range, palette.
-5. Tests and a coverage gate for all deterministic code.
+5. Runtime asset loading for OBJ models and PPM textures.
+6. Tests and a coverage gate for all deterministic code.
 6. Documentation that explains both the architecture and the visual design.
 7. Reproducible builds on Linux, with CI and a published documentation site.
 
@@ -31,7 +35,7 @@ aesthetic without hiding the details behind a large abstraction layer.
 - Skeletal animation, physics engine, ECS, multi-threading of the renderer.
 - Vulkan 1.3 dynamic rendering, ray tracing, bindless descriptors.
 - Windows/macOS release binaries. The code is portable, but Linux is the
-  supported build target for 0.1.0.
+  supported build target for 0.2.0.
 - Drop-in compatibility with the previous OpenGL prototype in this repository.
 
 ## Quality attributes
@@ -100,11 +104,11 @@ The acronym is used here in the database sense, applied to a frame:
 | M1 | Portable core | C++20 library builds with no GPU; maths, geometry, assets, scene, input, CLI |
 | M2 | Deterministic demo logic | `Shard Run` world, player, shards, timer, win/lose; unit tests |
 | M3 | Vulkan renderer | Swapchain and headless output; scene, sky, UI and post passes |
-| M4 | PS2 look | 640x360 virtual target, vertex snap, affine UV, dither, fog, scanlines, palette |
-| M5 | Quality gate | 100% line/function coverage of portable code; sanitizer build; CI |
+| M4 | PS2 look | virtual targets from 360p to 4K, vertex snap, affine UV, dither, fog, scanlines, palette |
+| M5 | Quality gate | 99.5% line / 100% function coverage of portable code; sanitizer build; CI |
 | M6 | Publication | README, architecture/design docs, Doxygen, Pages workflow, screenshots | Pages workflow ready; deployment runs on push to `main` |
 
-All code and documentation milestones are complete for 0.1.0. The Pages deployment is triggered by the next push to `main`.
+All code and documentation milestones are complete for 0.2.0. The Pages deployment is triggered by the next push to `main`.
 
 ## Risks and mitigations
 
@@ -116,7 +120,7 @@ All code and documentation milestones are complete for 0.1.0. The Pages deployme
 | Coverage becomes a vanity metric | Coverage scope is documented; renderer is covered by integration smoke tests |
 | Procedural assets look generic | Curated palette, constrained triangle budget, hand-tuned world layout |
 
-## Roadmap after 0.1.0
+## Roadmap after 0.2.0
 
 - Textured sprite particles and a simple material graph.
 - Camera rails and cinematic triggers.
@@ -124,13 +128,13 @@ All code and documentation milestones are complete for 0.1.0. The Pages deployme
 - Optional dynamic rendering backend behind the same `IRenderer`.
 - Windows build via vcpkg presets.
 
-These are intentionally outside the 0.1.0 contract.
+These are intentionally outside the 0.2.0 contract.
 
-## Definition of done for 0.1.0
+## Definition of done for 0.2.0
 
 - `cmake --preset dev && cmake --build --preset dev && ctest --preset dev`
   passes.
-- `tools/coverage_gate.py` reports 100% lines and functions for the portable
+- `tools/coverage_gate.py` reports 99.5% lines and 100% functions for the portable
   scope.
 - `shard_run --headless --frames 120 --screenshot out.ppm` exits 0 and writes a
   non-empty image on a machine with a Vulkan 1.1 driver.

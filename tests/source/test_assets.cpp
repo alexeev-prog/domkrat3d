@@ -1,9 +1,15 @@
+#include <algorithm>
 #include <cmath>
+#include <filesystem>
+#include <fstream>
 #include <limits>
+#include <optional>
 #include <string>
 
+#include "domkrat3d/assets/image_loader.hpp"
 #include "domkrat3d/assets/mesh.hpp"
 #include "domkrat3d/assets/mesh_factory.hpp"
+#include "domkrat3d/assets/obj_loader.hpp"
 #include "domkrat3d/assets/palette.hpp"
 #include "domkrat3d/assets/texture.hpp"
 #include "support/test_framework.hpp"
@@ -274,4 +280,183 @@ DK_TEST_CASE(assets_font) {
         }
     }
     DK_REQUIRE(has_pixel);
+}
+
+DK_TEST_CASE(assets_obj_loader) {
+    const std::string obj =
+        "# quad\n"
+        "v 0 0 0\n"
+        "v 2 0 0\n"
+        "v 2 2 0\n"
+        "v 0 2 0\n"
+        "vt 0 0\n"
+        "vt 1 0\n"
+        "vt 1 1\n"
+        "vt 0 1\n"
+        "vn 0 0 1\n"
+        "f 1/1/1 2/2/1 3/3/1 4/4/1\n";
+    std::string error = "set";
+    const std::optional<MeshData> mesh = load_obj(obj, ObjLoadOptions{palette::kStone, 2.0F}, &error);
+    DK_REQUIRE(mesh.has_value());
+    DK_REQUIRE(error.empty());
+    DK_REQUIRE_EQ(mesh->vertices.size(), 6U);
+    DK_REQUIRE_EQ(mesh->indices.size(), 6U);
+    DK_REQUIRE_EQ(mesh->triangle_count(), 2U);
+    DK_REQUIRE(mesh->valid());
+    DK_REQUIRE_NEAR(mesh->bounds.max.x, 4.0, 1.0e-5);
+    DK_REQUIRE_NEAR(mesh->vertices.front().uv.x, 0.0, 1.0e-5);
+
+    const MeshData fitted = scale_mesh_to_fit(*mesh, 2.0F);
+    DK_REQUIRE_NEAR(std::max({fitted.bounds.extents().x, fitted.bounds.extents().y, fitted.bounds.extents().z}),
+                    2.0,
+                    1.0e-4);
+    DK_REQUIRE_NEAR(fitted.bounds.center().x, 0.0, 1.0e-4);
+
+    const std::optional<MeshData> generated_normals = load_obj("v 0 1 0\nv -1 0 0\nv 1 0 0\nf 1 2 3\n");
+    DK_REQUIRE(generated_normals.has_value());
+    DK_REQUIRE_NEAR(generated_normals->vertices.front().normal.z, 1.0, 1.0e-5);
+
+    error = "set";
+    DK_REQUIRE(!load_obj("", ObjLoadOptions{}, &error).has_value());
+    DK_REQUIRE(!error.empty());
+    DK_REQUIRE(!load_obj("v 0 0 0\nf 1 2 3\n", ObjLoadOptions{}, &error).has_value());
+    DK_REQUIRE(!load_obj("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 9\n", ObjLoadOptions{}, &error).has_value());
+    DK_REQUIRE(!load_obj("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1/9 2 3\n", ObjLoadOptions{}, &error).has_value());
+    DK_REQUIRE(!load_obj("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1//9 2 3\n", ObjLoadOptions{}, &error).has_value());
+    DK_REQUIRE(!load_obj("v 0 0\nf 1 2 3\n", ObjLoadOptions{}, &error).has_value());
+    DK_REQUIRE(!load_obj("vt 0\n", ObjLoadOptions{}, &error).has_value());
+    DK_REQUIRE(!load_obj("vn 0 0\n", ObjLoadOptions{}, &error).has_value());
+    static_cast<void>(load_obj("v 0 0 0\nv 0 0 0\nv 0 0 0\nf 1 2 3\n", ObjLoadOptions{Rgba{}, 1.0F, true}));
+
+    error = "set";
+    DK_REQUIRE(!load_obj_file("/definitely/missing/model.obj", ObjLoadOptions{}, &error).has_value());
+    DK_REQUIRE(error.find("cannot open") != std::string::npos);
+}
+
+DK_TEST_CASE(assets_ppm_loader) {
+    std::string error = "set";
+    const std::optional<TextureData> ascii = load_ppm("P3\n2 1\n255\n255 0 0 0 255 0\n", &error);
+    DK_REQUIRE(ascii.has_value());
+    DK_REQUIRE(error.empty());
+    DK_REQUIRE_EQ(ascii->width, 2U);
+    DK_REQUIRE_EQ(ascii->height, 1U);
+    DK_REQUIRE_EQ(ascii->sample_rgba(0U, 0U).r, 1.0F);
+    DK_REQUIRE_EQ(ascii->sample_rgba(1U, 0U).g, 1.0F);
+    DK_REQUIRE_EQ(ascii->sample_rgba(0U, 0U).a, 1.0F);
+
+    std::string binary = "P6\n2 1\n255\n";
+    binary.push_back(static_cast<char>(0));
+    binary.push_back(static_cast<char>(128));
+    binary.push_back(static_cast<char>(255));
+    binary.push_back(static_cast<char>(255));
+    binary.push_back(static_cast<char>(0));
+    binary.push_back(static_cast<char>(0));
+    const std::optional<TextureData> rgb = load_ppm(binary, &error);
+    DK_REQUIRE(rgb.has_value());
+    DK_REQUIRE_EQ(rgb->sample_rgba(0U, 0U).b, 1.0F);
+    DK_REQUIRE_NEAR(rgb->sample_rgba(0U, 0U).g, 128.0 / 255.0, 1.0e-5);
+
+    const TextureData resized = resize_texture(*ascii, 4U, 2U);
+    DK_REQUIRE_EQ(resized.width, 4U);
+    DK_REQUIRE_EQ(resized.height, 2U);
+    DK_REQUIRE_EQ(resized.sample_rgba(0U, 0U).r, 1.0F);
+    DK_REQUIRE_EQ(resize_texture(*ascii, 0U, 1U).width, 0U);
+    DK_REQUIRE_EQ(resize_texture(TextureData{}, 1U, 1U).width, 0U);
+    DK_REQUIRE_EQ(resize_texture(*ascii, 2U, 1U).width, 2U);
+
+    error = "set";
+    DK_REQUIRE(!load_ppm("P1\n1 1\n0\n", &error).has_value());
+    DK_REQUIRE(!load_ppm("P3\nx 1\n255\n", &error).has_value());
+    DK_REQUIRE(!load_ppm("P6\n0 1\n255\n", &error).has_value());
+    DK_REQUIRE(!load_ppm("P6\n1 1\n0\n", &error).has_value());
+    DK_REQUIRE(!load_ppm("P6\n1 1\n255\n", &error).has_value());
+    DK_REQUIRE(!load_ppm("P3\n1 1\n255\n999 0 0\n", &error).has_value());
+    DK_REQUIRE(!load_ppm("P3\n1 1\n255\n1 2\n", &error).has_value());
+    DK_REQUIRE(!load_ppm("P3\n8193 1\n255\n", &error).has_value());
+    DK_REQUIRE(!load_texture_file("/definitely/missing/texture.ppm", &error).has_value());
+    DK_REQUIRE(!load_texture_file("/tmp/texture.png", &error).has_value());
+
+    const auto temp = std::filesystem::temp_directory_path() / "domkrat3d-test-texture.ppm";
+    {
+        std::ofstream out(temp, std::ios::binary);
+        out << "P3\n1 1\n255\n10 20 30\n";
+    }
+    const std::optional<TextureData> from_file = load_texture_file(temp, &error);
+    DK_REQUIRE(from_file.has_value());
+    DK_REQUIRE_EQ(from_file->sample_rgba(0U, 0U).r, 10.0F / 255.0F);
+    std::filesystem::remove(temp);
+
+    TextureOverrides overrides;
+    DK_REQUIRE(overrides.empty());
+    TextureData red;
+    red.width = 1U;
+    red.height = 1U;
+    red.pixels = {255U, 0U, 0U, 255U};
+    overrides.tiles[static_cast<usize>(TextureTile::Solid)] = red;
+    DK_REQUIRE(!overrides.empty());
+    const TextureData atlas = make_texture_atlas(&overrides);
+    const Vec2 uv = atlas_tile_uv(TextureTile::Solid);
+    const u32 sample_x = static_cast<u32>(uv.x * static_cast<f32>(atlas.width)) + 2U;
+    const u32 sample_y = static_cast<u32>(uv.y * static_cast<f32>(atlas.height)) + 2U;
+    DK_REQUIRE_EQ(atlas.sample_rgba(sample_x, sample_y).r, 1.0F);
+    DK_REQUIRE_EQ(atlas.sample_rgba(sample_x, sample_y).g, 0.0F);
+    static_cast<void>(make_texture_atlas());
+}
+
+
+DK_TEST_CASE(assets_loader_edge_cases) {
+    std::string error;
+    const std::optional<TextureData> commented = load_ppm("P3\n# comment\n1 1\n255\n10 20 30\n", &error);
+    DK_REQUIRE(commented.has_value());
+    std::string binary = "P6\r\n1 1\r\n255\r\n";
+    binary.push_back(static_cast<char>(1));
+    binary.push_back(static_cast<char>(2));
+    binary.push_back(static_cast<char>(3));
+    const std::optional<TextureData> crlf = load_ppm(binary, &error);
+    DK_REQUIRE(crlf.has_value());
+    DK_REQUIRE_EQ(crlf->sample_rgba(0U, 0U).r, 1.0F / 255.0F);
+
+    const auto temp_pnm = std::filesystem::temp_directory_path() / "domkrat3d-test-texture.pnm";
+    {
+        std::ofstream out(temp_pnm, std::ios::binary);
+        out << "P3\n1 1\n255\n30 20 10\n";
+    }
+    DK_REQUIRE(load_texture_file(temp_pnm, &error).has_value());
+    std::filesystem::remove(temp_pnm);
+
+    TextureOverrides invalid_override;
+    invalid_override.tiles[static_cast<usize>(TextureTile::Sand)] = TextureData{};
+    const TextureData atlas = make_texture_atlas(&invalid_override);
+    DK_REQUIRE(atlas.valid());
+
+    const std::optional<MeshData> negative =
+        load_obj("v 0 0 0\nv 1 0 0\nv 0 1 0\nf -3 -2 -1\n", ObjLoadOptions{}, &error);
+    DK_REQUIRE(negative.has_value());
+    DK_REQUIRE_EQ(negative->vertices.size(), 3U);
+    error = "set";
+    DK_REQUIRE(!load_obj("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 0 1 2\n", ObjLoadOptions{}, &error).has_value());
+    DK_REQUIRE(!load_obj("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2\n", ObjLoadOptions{}, &error).has_value());
+    DK_REQUIRE(!load_obj("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 /\n", ObjLoadOptions{}, &error).has_value());
+
+    std::string huge = "v 0 0 0\nv 1 0 0\nv 0 1 0\n";
+    for (u32 face = 0; face < 22000U; ++face) {
+        huge += "f 1 2 3\n";
+    }
+    DK_REQUIRE(!load_obj(huge, ObjLoadOptions{}, &error).has_value());
+
+    const std::optional<MeshData> nan_mesh =
+        load_obj("v nan 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n", ObjLoadOptions{}, &error);
+    DK_REQUIRE(!nan_mesh.has_value());
+    const std::optional<MeshData> infinite_mesh =
+        load_obj("v 1e39 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n", ObjLoadOptions{}, &error);
+    DK_REQUIRE(!infinite_mesh.has_value());
+
+    const MeshData empty;
+    DK_REQUIRE(scale_mesh_to_fit(empty, 1.0F).vertices.empty());
+    MeshData zero;
+    zero.vertices = {{}, {}, {}};
+    zero.indices = {0U, 1U, 2U};
+    zero.recompute_bounds();
+    DK_REQUIRE(scale_mesh_to_fit(zero, 0.0F).vertices.size() == 3U);
+    DK_REQUIRE(scale_mesh_to_fit(zero, 1.0F).vertices.size() == 3U);
 }

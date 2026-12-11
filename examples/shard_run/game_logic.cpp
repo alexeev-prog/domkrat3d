@@ -8,7 +8,6 @@ namespace shard_run {
 
 namespace {
 
-constexpr dk::f32 kCollectRadius = 1.15F;
 constexpr dk::f32 kMaxStep = 0.1F;
 
 auto safe_step(dk::f32 delta_seconds) noexcept -> dk::f32 {
@@ -34,7 +33,7 @@ auto to_string(GamePhase phase) noexcept -> const char* {
 ShardRunLogic::ShardRunLogic(dk::u64 seed, GameConfig config)
     : seed_(seed)
     , config_(config)
-    , layout_(WorldLayout::generate(seed, config.shard_count))
+    , layout_(WorldLayout::generate(seed, config.shard_count, config.style))
     , particles_(128U, seed ^ 0x9E3779B97F4A7C15ULL) {
     config_.duration = std::max(config_.duration, 1.0F);
     config_.shard_count = static_cast<dk::u32>(layout_.shard_positions.size());
@@ -92,13 +91,14 @@ auto ShardRunLogic::title_camera() const -> dk::Camera {
 }
 
 void ShardRunLogic::collect_shards() {
-    const dk::Vec2 player_2d{player_.position().x, player_.position().z};
+    const dk::Vec3 player_center = player_.position() + dk::Vec3{0.0F, 0.9F, 0.0F};
     for (Shard& shard : shards_) {
         if (shard.collected) {
             continue;
         }
-        const dk::Vec2 shard_2d{shard.position.x, shard.position.z};
-        if (dk::length(player_2d - shard_2d) <= kCollectRadius) {
+        const dk::Vec3 offset = shard.position - player_center;
+        const dk::f32 horizontal = dk::length(dk::Vec2{offset.x, offset.z});
+        if (horizontal <= kShardCollectRadius && std::abs(offset.y) <= kShardCollectHeight) {
             shard.collected = true;
             ++collected_;
             flash_ = 1.0F;

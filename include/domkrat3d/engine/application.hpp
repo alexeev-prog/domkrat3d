@@ -14,6 +14,9 @@ struct AppConfig {
     bool headless{false};
     bool validation{false};
     u32 headless_frames{1};
+    u32 target_fps{0};
+    bool stats{false};
+    bool vsync{true};
     std::string screenshot_path;
     PostFxSettings post{};
 };
