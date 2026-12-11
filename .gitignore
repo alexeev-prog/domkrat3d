@@ -1,57 +1,38 @@
-# Prerequisites
-*.d
+# Build trees
+/build/
+/cmake-build-*/
+/out/
 
-# Compiled Object files
-*.slo
-*.lo
-*.o
-*.obj
-
-# Precompiled Headers
-*.gch
-*.pch
-
-# Compiled Dynamic libraries
-*.so
-*.dylib
-*.dll
-
-# Fortran module files
-*.mod
-*.smod
-
-# Compiled Static libraries
-*.lai
-*.la
-*.a
-*.lib
-
-# Executables
-*.exe
-*.out
-*.app
-
-build/
-
-**/.DS_Store
-.idea/
-.vs/
-.vscode/
-build/
-cmake-build-*/
-prefix/
-.clangd
-CMakeLists.txt.user
+# CMake and compiler caches
 CMakeUserPresets.json
 compile_commands.json
-env.bat
-env.ps1
+.cache/
+.ccache/
+*.ninja
+.ninja_deps
+.ninja_log
 
-test/CMakeFiles
-.direnv/
-flake.lock
+# Test and coverage artefacts
+*.gcda
+*.gcno
+*.gcov
+coverage.xml
+coverage-summary.json
+coverage-html/
+*.ppm
+
+# Documentation output
+/docs/html/
+/site/public/
+
+# Editor and OS files
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*~
+
+# Local environment
+.env
 .envrc
-.report_log.txt
-docs/VulkanInDomkrat/.obsidian
-source/report.html
-report.html
+.direnv/

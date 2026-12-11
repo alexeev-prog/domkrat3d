@@ -1,0 +1,32 @@
+#pragma once
+
+#include <span>
+#include <string>
+#include <string_view>
+
+#include "domkrat3d/core/types.hpp"
+
+namespace dk {
+
+struct CliOptions {
+    bool headless{false};
+    bool validation{false};
+    bool help{false};
+    u32 frames{1};
+    u32 width{1280};
+    u32 height{720};
+    u64 seed{0x5EED5EEDULL};
+    std::string screenshot_path;
+    std::string preset{"ps2-wide"};
+};
+
+struct CliParseResult {
+    CliOptions options;
+    std::string error;
+    bool ok{true};
+};
+
+[[nodiscard]] auto parse_cli(std::span<const std::string_view> arguments) -> CliParseResult;
+[[nodiscard]] auto cli_usage() -> std::string;
+
+}  // namespace dk

@@ -1,0 +1,11 @@
+@PACKAGE_INIT@
+
+include("${CMAKE_CURRENT_LIST_DIR}/domkrat3dTargets.cmake")
+
+if(TARGET domkrat3d::engine)
+    include(CMakeFindDependencyMacro)
+    find_dependency(Vulkan)
+    find_dependency(glfw3 3.3)
+endif()
+
+check_required_components(domkrat3d)

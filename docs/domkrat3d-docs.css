@@ -1,0 +1,96 @@
+:root {
+    --dk-ink: #14101c;
+    --dk-paper: #f6e9d2;
+    --dk-accent: #d98c6b;
+    --dk-shard: #2f9e93;
+}
+
+body {
+    background: #fbf7ef;
+    color: #241f2b;
+    font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+
+#titlearea {
+    background: var(--dk-ink);
+    color: var(--dk-paper);
+    border-bottom: 4px solid var(--dk-accent);
+}
+
+#titlearea a,
+#projectname,
+#projectbrief,
+#projectnumber {
+    color: var(--dk-paper) !important;
+}
+
+#projectbrief {
+    opacity: 0.75;
+}
+
+.sm-dox {
+    background: #f1e4cf;
+}
+
+.sm-dox a {
+    color: #241f2b;
+}
+
+.contents h1,
+.contents h2,
+.contents h3 {
+    color: var(--dk-ink);
+    border-bottom: 1px solid #e3d3ba;
+}
+
+.contents a {
+    color: var(--dk-shard);
+}
+
+div.fragment {
+    background: #1b1622;
+    border: 0;
+    border-radius: 6px;
+    padding: 10px;
+}
+
+div.line {
+    color: #f6e9d2;
+    font-family: "JetBrains Mono", "Consolas", monospace;
+}
+
+.memitem {
+    border-left: 3px solid var(--dk-accent);
+}
+
+.mdescRight,
+.mdescLeft,
+.memdoc,
+.memname {
+    color: #3b3345;
+}
+
+.directory,
+.contents table {
+    border-collapse: collapse;
+}
+
+.directory td,
+.contents table td {
+    border-bottom: 1px solid #eadcc6;
+    padding: 4px 8px;
+}
+
+#nav-tree {
+    background: #f4ead8;
+}
+
+#nav-tree .selected {
+    background: var(--dk-accent);
+    color: #fff;
+}
+
+#footer {
+    color: #6b5f70;
+    border-top: 1px solid #e3d3ba;
+}

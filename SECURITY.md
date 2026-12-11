@@ -1,18 +1,37 @@
-# Security Policy
+# Security policy
 
-## Supported Versions
+## Supported versions
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
+| Version | Supported |
+| --- | --- |
+| 0.1.x | Yes |
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 0.1.0   | :white_check_mark: |
+## Reporting a vulnerability
 
-## Reporting a Vulnerability
+Please do not open a public issue for a security problem. Use GitHub's private
+vulnerability reporting for this repository (Security → Advisories → Report a
+vulnerability), or contact the maintainer listed in the repository profile.
 
-Use this section to tell people how to report a vulnerability.
+Include:
 
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+- the affected version or commit;
+- a minimal reproduction, if possible;
+- the impact you believe the issue has;
+- any suggested fix.
+
+You will receive an acknowledgement when the report is triaged. There is no
+bug bounty and no guaranteed response time, but valid reports are taken
+seriously.
+
+## Scope
+
+Domkrat3D is a local desktop engine. Relevant issues include memory-safety bugs
+when loading or generating assets, out-of-bounds reads in the renderer, and
+crashes caused by malformed input to the public API. Vulnerabilities in Vulkan
+drivers, GLFW or the operating system should be reported to the respective
+projects.
+
+## Disclosure
+
+Please allow time for a fix before public disclosure. Credit is given in the
+release notes unless you prefer to remain anonymous.

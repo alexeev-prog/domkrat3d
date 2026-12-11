@@ -1,0 +1,16 @@
+option(DOMKRAT3D_BUILD_RUNTIME "Build the Vulkan runtime and windowed application" ON)
+option(DOMKRAT3D_BUILD_TESTS "Build unit tests" ON)
+option(DOMKRAT3D_BUILD_DEMO "Build the Shard Run example logic" ON)
+option(DOMKRAT3D_BUILD_DOCS "Generate Doxygen documentation" OFF)
+option(DOMKRAT3D_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
+option(DOMKRAT3D_ENABLE_COVERAGE "Instrument portable code for coverage" OFF)
+option(DOMKRAT3D_SANITIZE "Enable ASan/UBSan" OFF)
+option(DOMKRAT3D_USE_PREBUILT_SHADERS "Prefer committed SPIR-V over compiling GLSL" OFF)
+
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE Debug CACHE STRING "Build type" FORCE)
+endif()
+
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)

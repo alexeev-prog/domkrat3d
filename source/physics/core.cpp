@@ -1,3 +1,0 @@
-/**
- * @brief Basic Module
- */

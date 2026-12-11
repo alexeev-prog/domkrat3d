@@ -1,129 +1,277 @@
-# Building with CMake
+# Building
 
-## Dependencies
-Install this dependencies to build domkrat3d:
+## Supported configuration
 
-| Library                  | Purpose                                   | Explanation                                                                                |
-|-------------------------|-------------------------------------------|------------------------------------------------------------------------------------------|
-| **glfw**                | Window and Context Management             | Creates OS windows and handles input devices, essential for OpenGL context creation.     |
-| **libGL**               | OpenGL Core Library                       | Provides OpenGL functionality, especially useful when a fallback is needed.              |
-| **libGLU**              | OpenGL Utility Library                    | Provides additional functionalities for OpenGL, such as simplifying matrix and primitive operations. |
-| **mesa**                | OpenGL Implementation                     | Useful for development and testing on OpenGL, especially on systems without hardware acceleration. |
-| **glew**                | OpenGL Extension Wrangler                 | Helps manage OpenGL extensions, particularly important for compatibility.                 |
-| **glm**                 | Math Library                             | Offers specialized vector and matrix operations optimized for graphics.                  |
-| **stb**                 | Utility C Libraries for Images and Fonts | Popular single-header libraries for loading and working with images.                      |
-| **entt**                | Entity-Component-System Library          | A lightweight and efficient ECS implementation for managing game entities.               |
-| **cmake**               | Build System                             | The most widely used tool for cross-platform project build configuration.                |
-| **gcc**                 | C++ Compiler                             | Required to build the engine and projects, providing numerous options and standard support. |
-| **clang**               | Compiler and Code Analysis Tools          | A highly efficient compiler with powerful code analysis and diagnostics capabilities.      |
-| **clang-tidy-sarif**   | Static Code Analysis Tool                 | Performs static code analysis to find potential errors before running the program.       |
-| **clang-tools**         | Tools for Working with Clang              | A suite of tools aimed at improving code quality and automating development processes.   |
-| **imgui**               | Immediate Mode GUI Library               | A simple yet powerful library for creating graphical user interfaces in applications.    |
-| **freeglut**           | Alternative for Window and Input Handling  | A lightweight alternative for managing windows and input, often used in demo projects. |
-| **portaudio**          | Audio Library                            | Provides user-friendly interfaces for working with audio devices.                         |
-| **valgrind**           | Performance Analysis Tool                | Used for detecting memory leaks and profiling performance.                                |
-| **gdb**                 | Debugger                                  | A tool for debugging programs, allowing the analysis of execution and error finding.     |
-| **apitrace**           | API Tracing Tool                         | Enables tracking API calls in OpenGL, useful for debugging and performance analysis.     |
-| **glava**              | OpenGL Performance Testing                | A utility designed for testing OpenGL performance and frame analysis.                    |
-| **glui**               | GUI Library for OpenGL                   | Provides a set of tools for creating graphical user interfaces based on OpenGL.          |
-| **glmark2**            | Performance Benchmark                     | Evaluates the performance of a system based on OpenGL, well-suited for graphics testing. |
-| **glpng**              | PNG Library                               | Allows loading and processing PNG formatted images in graphics applications.               |
-| **vulkan**             | Vulkan Library                            | Allows work with Vulkan API                                                                 |
-| **validation layers** | Vulkan Layers Validations                  | Allow validations layers from Vulkan SDK LunarG                                             |
-| **SDL2**              | SDL Library with submodules                | Allows use sound, pictures, and other.                                                       |
+- Linux (Fedora, Ubuntu/Debian, Arch) is the reference platform.
+- C++20 compiler: GCC 12+ or Clang 15+.
+- CMake 3.21+ (presets use CMake 3.25 features; CMake 4.x is tested).
+- Ninja 1.11+.
+- Vulkan 1.1 loader and headers.
+- GLFW 3.3+.
+- Python 3.8+.
+- `glslc` or `glslangValidator` (shader compilation).
+- Optional: Doxygen, Graphviz, `gcovr`.
 
-Or, if use NixOS, you would can start nix-shell:
+Windows and macOS are not supported build targets for 0.1.0. The portable core
+should compile there, but the window and Vulkan setup are Linux-tested.
+
+## Install dependencies
+
+### Fedora
 
 ```bash
-nix-shell .
+sudo dnf install gcc-c++ cmake ninja-build vulkan-loader-devel \
+  vulkan-headers glfw-devel glslang python3 doxygen graphviz gcovr
 ```
 
-## Build
+### Ubuntu / Debian
 
- > You can use our [build-script](./build.sh) (if use linux): `./build.sh`
-
-This project doesn't require any special command-line flags to build to keep
-things simple.
-
-Here are the steps for building in release mode with a single-configuration
-generator, like the Unix Makefiles one:
-
-```sh
-cmake -S . -B build -D CMAKE_BUILD_TYPE=Release
-cmake --build build
+```bash
+sudo apt update
+sudo apt install build-essential cmake ninja-build libvulkan-dev \
+  libglfw3-dev glslang-tools python3 doxygen graphviz gcovr
 ```
 
-Here are the steps for building in release mode with a multi-configuration
-generator, like the Visual Studio ones:
+### Arch
 
-```sh
-cmake -S . -B build
-cmake --build build --config Release
+```bash
+sudo pacman -S base-devel cmake ninja vulkan-headers vulkan-icd-loader \
+  glfw glslang python doxygen graphviz gcovr
 ```
 
-### Building with MSVC
+### Nix
 
-Note that MSVC by default is not standards compliant and you need to pass some
-flags to make it behave properly. See the `flags-msvc` preset in the
-[CMakePresets.json](CMakePresets.json) file for the flags and with what
-variable to provide them to CMake during configuration.
+The repository does not rely on Nix, but a dev shell works if the headers and
+libraries are exposed to CMake:
 
-### Building on Apple Silicon
+```bash
+nix-shell -p cmake ninja gcc python3 vulkan-headers vulkan-loader glfw glslang
+```
 
-CMake supports building on Apple Silicon properly since 3.20.1. Make sure you
-have the [latest version][1] installed.
+When a Nix store path is used only for headers, link against the system loader
+and GLFW. Mixing Nix libraries with the host glibc can produce:
+
+```
+librt.so.1: undefined reference to __pointer_chk_guard@GLIBC_PRIVATE
+```
+
+Use `/usr/lib64/libvulkan.so.1` and `/usr/lib64/libglfw.so.3` (or your distro's
+paths) as `-DVulkan_LIBRARY` and `-DDOMKRAT3D_GLFW_LIBRARY`.
+
+## Configure and build
+
+The simplest path uses presets:
+
+```bash
+cmake --preset dev            # portable core + demo logic + tests
+cmake --build --preset dev
+ctest --preset dev --output-on-failure
+```
+
+For the playable runtime:
+
+```bash
+cmake --preset runtime        # Vulkan renderer, window, game
+cmake --build --preset runtime
+./build/runtime/examples/shard_run/shard_run
+```
+
+For an optimised build:
+
+```bash
+cmake --preset release
+cmake --build --preset release
+```
+
+### Manual configuration
+
+If presets do not fit your environment:
+
+```bash
+cmake -S . -B build/manual -G Ninja \
+  -DCMAKE_BUILD_TYPE=Debug \
+  -DDOMKRAT3D_BUILD_RUNTIME=ON \
+  -DDOMKRAT3D_BUILD_TESTS=ON \
+  -DDOMKRAT3D_BUILD_DEMO=ON \
+  -DDOMKRAT3D_WARNINGS_AS_ERRORS=ON
+cmake --build build/manual -j
+ctest --test-dir build/manual --output-on-failure
+```
+
+## Options
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `DOMKRAT3D_BUILD_RUNTIME` | `ON` | Build the Vulkan renderer, window and executable |
+| `DOMKRAT3D_BUILD_TESTS` | `ON` | Build the test executable and register CTest |
+| `DOMKRAT3D_BUILD_DEMO` | `ON` | Build the Shard Run example logic |
+| `DOMKRAT3D_BUILD_DOCS` | `OFF` | Configure the Doxygen target |
+| `DOMKRAT3D_WARNINGS_AS_ERRORS` | `OFF` | Add `-Werror` / `/WX` |
+| `DOMKRAT3D_ENABLE_COVERAGE` | `OFF` | Add gcov instrumentation (GCC/Clang) |
+| `DOMKRAT3D_SANITIZE` | `OFF` | Add ASan and UBSan |
+| `DOMKRAT3D_USE_PREBUILT_SHADERS` | `OFF` | Copy committed SPIR-V instead of compiling GLSL |
+
+Manual dependency overrides:
+
+| Variable | Purpose |
+| --- | --- |
+| `Vulkan_INCLUDE_DIR` | Path containing `vulkan/vulkan.h` |
+| `Vulkan_LIBRARY` | Path to the Vulkan loader |
+| `DOMKRAT3D_GLFW_INCLUDE_DIR` | Path containing `GLFW/glfw3.h` |
+| `DOMKRAT3D_GLFW_LIBRARY` | Path to the GLFW shared library |
+
+If `find_package(Vulkan)` fails, the build falls back to `Vulkan_INCLUDE_DIR`
+and `Vulkan_LIBRARY`. If GLFW is not found, CMake tries `glfw3` config files,
+then `pkg-config`, then a `FetchContent` checkout of GLFW 3.4 (requires
+network access).
+
+## Shaders
+
+GLSL sources live in `shaders/`. At build time `cmake/Shaders.cmake` runs
+`glslc` (preferred) or `glslangValidator`, then `tools/embed_spirv.py` embeds
+the SPIR-V into `generated/shaders_generated.hpp`.
+
+If neither compiler is present, the build warns and copies prebuilt SPIR-V from
+`shaders/prebuilt/`. If that directory is missing, configuration fails with:
+
+```
+Missing prebuilt shader .../shaders/prebuilt/scene.vert.spv
+```
+
+Install `glslang-tools`/`glslc`, or generate the prebuilt files (see below).
+
+### Regenerating prebuilt SPIR-V
+
+```bash
+for shader in scene.vert scene.frag sky.vert sky.frag ui.vert ui.frag post.vert post.frag; do
+  glslangValidator -V --target-env vulkan1.1 \
+    -o "shaders/prebuilt/${shader}.spv" "shaders/${shader}"
+done
+```
+
+Commit the resulting `*.spv` files only when the shader sources change.
+
+## Tests
+
+```bash
+cmake --preset dev
+cmake --build --preset dev
+ctest --preset dev --output-on-failure
+```
+
+Directly:
+
+```bash
+./build/dev/tests/domkrat3d_tests
+```
+
+## Coverage
+
+```bash
+cmake --preset coverage
+cmake --build --preset coverage
+python3 tools/coverage_gate.py --build-dir build/cov
+```
+
+The preset configures a runtime-free Debug build with `--coverage`. The gate
+requires 100% line and function coverage on portable sources. See
+[docs/COVERAGE.md](docs/COVERAGE.md).
+
+## Sanitizers
+
+```bash
+cmake --preset sanitize
+cmake --build --preset sanitize
+ctest --preset sanitize --output-on-failure
+```
+
+The sanitizer preset is a runtime-free Debug build with ASan and UBSan. It is
+slower and is intended for CI and local debugging. If GCC cannot find its ASan
+runtime, configure with Clang:
+
+```bash
+CXX=clang++ cmake --preset sanitize
+```
+
+## Documentation
+
+```bash
+cmake --preset docs
+cmake --build --preset docs --target docs
+```
+
+The HTML output is written to `build/docs/html/index.html`. Doxygen and
+Graphviz are optional; the target is skipped if Doxygen is not found.
 
 ## Install
 
-This project doesn't require any special command-line flags to install to keep
-things simple. As a prerequisite, the project has to be built with the above
-commands already.
-
-The below commands require at least CMake 3.15 to run, because that is the
-version in which [Install a Project][2] was added.
-
-Here is the command for installing the release mode artifacts with a
-single-configuration generator, like the Unix Makefiles one:
-
-```sh
-cmake --install build
+```bash
+cmake --install build/release --prefix /usr/local
 ```
 
-Here is the command for installing the release mode artifacts with a
-multi-configuration generator, like the Visual Studio ones:
-
-```sh
-cmake --install build --config Release
-```
-
-### CMake package
-
-This project exports a CMake package to be used with the [`find_package`][3]
-command of CMake:
-
-* Package name: `domkrat3d`
-* Target name: `domkrat3d::domkrat3d`
-
-Example usage:
+This installs `libdomkrat3d_core.a`, `libdomkrat3d_engine.a` (when built), the
+public headers and a CMake package config. Consume it with:
 
 ```cmake
-find_package(domkrat3d REQUIRED)
-# Declare the imported target as a build requirement using PRIVATE, where
-# project_target is a target created in the consuming project
-target_link_libraries(
-    project_target PRIVATE
-    domkrat3d::domkrat3d
-)
+find_package(domkrat3d 0.1 CONFIG REQUIRED)
+target_link_libraries(my_game PRIVATE domkrat3d::core)
 ```
 
-### Note to packagers
+## Headless rendering
 
-The `CMAKE_INSTALL_INCLUDEDIR` is set to a path other than just `include` if
-the project is configured as a top level project to avoid indirectly including
-other libraries when installed to a common prefix. Please review the
-[install-rules.cmake](cmake/install-rules.cmake) file for the full set of
-install rules.
+```bash
+./build/runtime/examples/shard_run/shard_run \
+  --headless --frames 120 --width 1280 --height 720 \
+  --screenshot /tmp/shard_run.ppm
+```
 
-[1]: https://cmake.org/download/
-[2]: https://cmake.org/cmake/help/latest/manual/cmake.1.html#install-a-project
-[3]: https://cmake.org/cmake/help/latest/command/find_package.html
+Headless mode does not create a window and does not need X11 or Wayland. It
+still requires a Vulkan 1.1 device; on a machine with no GPU, install a software
+driver such as Mesa's lavapipe. For CI, install Mesa's software driver
+(`mesa-vulkan-drivers`) and use lavapipe via `VK_ICD_FILENAMES`.
+
+## Troubleshooting
+
+### `Vulkan was not found`
+
+Install `vulkan-loader-devel`/`libvulkan-dev` and `vulkan-headers`, or pass
+`-DVulkan_INCLUDE_DIR` and `-DVulkan_LIBRARY`. To build without the runtime,
+use `-DDOMKRAT3D_BUILD_RUNTIME=OFF`.
+
+### GLFW is downloaded unexpectedly
+
+CMake falls back to `FetchContent` when no system GLFW is found. Install
+`glfw-devel`/`libglfw3-dev` or pass `DOMKRAT3D_GLFW_*` paths to avoid the
+network dependency.
+
+### `undefined reference to __pointer_chk_guard@GLIBC_PRIVATE`
+
+You are linking a Nix-provided library against the host glibc. Use the host
+loader and GLFW libraries instead of Nix store libraries.
+
+### Validation errors at startup
+
+Run with `--validation` to enable Vulkan validation layers. Install
+`vulkan-validation-layers`/`vulkan-validationlayers` if the layer is missing.
+
+### The window is blank under Wayland
+
+The engine uses GLFW's default platform selection. If the compositor does not
+provide a usable Vulkan surface, try an X11 session; the window layer does not
+force a platform hint in 0.1.0.
+
+### PPM is huge
+
+PPM is uncompressed (about 3.7 MB at 1280x720). Convert it to PNG for
+documentation or artifacts:
+
+```bash
+convert /tmp/shard_run.ppm /tmp/shard_run.png
+```
+
+## CI
+
+The GitHub Actions workflow builds four configurations: portable
+(`runtime=OFF`), coverage, sanitizers, and runtime with a headless smoke test.
+The Pages workflow builds Doxygen and the static landing page. See
+`.github/workflows/`.
