@@ -23,26 +23,38 @@ third-person game with menus, cutscenes and settings.
 - Portable core: maths, geometry, procedural meshes, texture atlas, camera rig,
   scene culling, input, player controller, particles and UI.
 - Mouse look with capture, wheel zoom, sprint FOV, trauma shake and fully
-  adjustable camera settings (distance, FOV, sensitivity, invert, shake).
+  adjustable camera settings (distance, FOV, sensitivity, invert X/Y, shake).
+- Procedural chiptune music and SFX with an optional ALSA backend, plus WAV
+  overrides from the asset directory; music/SFX volume and mute are in the
+  settings screen.
 - Three deterministic levels with distinct palettes, layouts, fog and sky:
   **Dusk Isle**, **Frost Reef** and **Ember Caldera**.
-- Title screen, level select, pause menu and a settings screen for style
+- Title screen, level select, pause menu and a 24-row settings screen for style
   presets, render scale, FXAA, sharpening, bloom, vignette, grain, scanlines,
-  chromatic aberration, letterbox, tone mapping, camera and mouse controls.
+  dither, colour levels, chromatic aberration, letterbox, tone mapping, texture
+  filtering, camera, mouse, audio and debug controls.
+- Climbable pillars/rocks with top support, a dash with cooldown, and
+  idle/walk/jump/climb/dash robot poses.
 - Intro and victory camera cutscenes, skippable with a click or Enter.
+- Billboard particle and shard-halo sprites, rim lighting and cloud bands in
+  the sky shader.
 - HUD with score, timer, shard pips, level name, compass and nearest-shard
   guidance; `F1` shows frame statistics.
 - Runtime asset loading: Wavefront OBJ models and PPM textures from
   `--assets DIR` (default `assets/`), with procedural fallbacks.
-- Style presets: `ps2-classic`, `ps2-wide` (default), `ps2-hd`,
-  `clean-lowpoly`, `modern-fhd`, `modern-qhd`, `modern-uhd`, `cinematic`.
+- Fourteen style presets: `ps2-classic`, `ps2-wide` (default), `ps2-hd`,
+  `clean-lowpoly`, `modern-fhd`, `modern-qhd`, `modern-uhd`, `cinematic`,
+  `ps1`, `n64`, `dreamcast`, `crt`, `vhs`, `gameboy`.
 - Modern post path: FXAA, sharpening, colour grading, ACES tone mapping,
   letterbox, linear texture filtering for modern presets.
 - Performance controls: vsync toggle, frame-rate cap, render scale, frustum
   culling, mesh-major sorting, reserved frame buffers and live frame statistics.
 - Windowed and headless modes. Headless mode renders a fixed number of frames
   and writes a PPM screenshot, which makes the renderer testable in CI.
-- 73 tests, 99.7% line and 100% function coverage of the portable code,
+- Debug mode (`--debug`, `F1`) with FPS, draw calls, triangles, culling time,
+  resolution, player/camera coordinates, dash cooldown and climb state;
+  `--validation` enables Vulkan validation layers when available.
+- 82 tests, 100% line and 100% function coverage of the portable code,
   sanitizer build, `-Werror` in CI.
 - Documentation in `docs/`, Doxygen API reference, GitHub Pages deployment.
 
@@ -53,7 +65,8 @@ third-person game with menus, cutscenes and settings.
 - CMake 3.21+, Ninja.
 - Vulkan loader and headers, GLFW 3.3+.
 - Python 3 and either `glslc` or `glslangValidator` for shaders.
-- Optional: Doxygen for the API reference, `gcovr` for the coverage gate.
+- Optional: ALSA development headers for sound (`libasound2-dev`), Doxygen for
+  the API reference, `gcovr` for the coverage gate.
 
 See [BUILDING.md](BUILDING.md) for distribution packages, manual overrides and
 Nix notes.
@@ -95,6 +108,8 @@ cmake -S . -B build/runtime -G Ninja \
 | Mouse | Look around (after capture) |
 | Mouse wheel | Zoom the camera |
 | `Q`, `E` | Rotate camera without the mouse |
+| `C` | Climb a pillar or rock |
+| `F` | Dash |
 | `Enter` | Confirm / start |
 | `Esc` | Pause, release the mouse, or go back |
 | `R` | Restart the current level |
@@ -117,10 +132,15 @@ reaches zero. Level best times are kept for the session.
 ./shard_run --preset modern-qhd
 ./shard_run --preset modern-uhd
 
-# Classic 448-line look and clean low-poly
+# Classic and retro looks
 ./shard_run --preset ps2-classic
 ./shard_run --preset ps2-hd
-./shard_run --preset clean-lowpoly
+./shard_run --preset ps1
+./shard_run --preset n64
+./shard_run --preset dreamcast
+./shard_run --preset crt
+./shard_run --preset vhs
+./shard_run --preset gameboy
 
 # Start a specific level and cap the frame rate
 ./shard_run --level 2 --fps 144
@@ -135,8 +155,10 @@ reaches zero. Level best times are kept for the session.
 ```
 
 `--seed N` changes the world layout deterministically, `--assets DIR` points at
-OBJ/PPM assets, `--no-vsync` disables vsync, `--stats` logs frame statistics and
-`--validation` enables Vulkan validation layers. Run `--help` for everything.
+OBJ/PPM/WAV assets, `--no-vsync` disables vsync, `--fps N` caps the frame rate,
+`--stats` logs frame statistics, `--debug` starts with the debug overlay and
+scheduled stats, `--level N` picks a level and `--validation` enables Vulkan
+validation layers. Run `--help` for everything.
 
 PPM is used because it needs no image library. Convert it with ImageMagick or
 `pnmtopng` if you need PNG:
@@ -152,10 +174,11 @@ include/domkrat3d/   public headers
 assets/              sample OBJ model and PPM texture loaded at runtime
 src/core/            maths, geometry, random, time, log, error
 src/assets/          meshes, OBJ/PPM loaders, atlas, palette
+src/audio/           mixer, procedural synth, WAV loader, null backend
 src/scene/           camera, camera rig, cutscenes, scene, culling
 src/render/          frame, renderer interface, UI, post settings, PPM
 src/game/            input, player, particles, CLI
-src/engine/          application loop and Vulkan backend
+src/engine/          application loop, ALSA audio backend and Vulkan backend
 src/platform/        GLFW window
 examples/shard_run/  example game: levels, menus, HUD, settings, cutscenes
 shaders/             GLSL 450 scene, sky, UI and post shaders
@@ -185,8 +208,9 @@ cmake --build --preset coverage
 python3 tools/coverage_gate.py --build-dir build/cov
 ```
 
-The gate requires 99.5% line and 100% function coverage of the compiled portable
-sources (`src/` and `examples/shard_run`). The Vulkan backend is exercised by
+The gate requires 100% line and function coverage of the compiled portable
+sources (`src/` and `examples/shard_run`); a few unreachable/defensive lines are
+marked `GCOVR_EXCL_LINE` and explained in `docs/COVERAGE.md`. The Vulkan backend is exercised by
 the headless smoke test instead. The rationale and exclusion policy are in
 [docs/COVERAGE.md](docs/COVERAGE.md).
 
@@ -197,6 +221,23 @@ cmake --preset sanitize
 cmake --build --preset sanitize
 ctest --preset sanitize --output-on-failure
 ```
+
+## Debugging
+
+- `--debug` starts with the F1 overlay and periodic frame logs; `F1` toggles
+  the overlay at runtime (FPS, draw calls, triangles, visible/culled instances,
+  cull time, resolution, player/camera coordinates, dash cooldown, climb state).
+- `--stats` logs the same counters every 120 frames without the overlay.
+- `--validation` requests `VK_LAYER_KHRONOS_validation`; install the Vulkan
+  validation layer package to use it. Missing layers produce a warning, not a
+  crash.
+- `--headless --frames N --screenshot FILE` reproduces a frame without a
+  window, which is the fastest way to bisect a rendering regression.
+- Build the `Debug` preset and run under `gdb`; the portable core is free of
+  Vulkan/GLFW symbols, so unit failures are easy to isolate with
+  `./build/dev/tests/domkrat3d_tests`.
+- `cmake --preset sanitize` adds ASan/UBSan on toolchains that ship the
+  sanitizer runtimes.
 
 ## Documentation
 

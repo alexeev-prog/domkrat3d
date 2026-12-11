@@ -133,7 +133,7 @@ auto make_box(Vec3 size, Rgba color) -> MeshData {
     add_quad(mesh, {-x, -y, -z}, {x, -y, -z}, {x, -y, z}, {-x, -y, z}, {0, -1, 0}, color, face_uv);
     mesh.recompute_bounds();
     return mesh;
-}
+}  // GCOVR_EXCL_LINE
 
 auto make_plane(f32 size_x, f32 size_z, u32 subdivisions, Rgba color) -> MeshData {
     MeshData mesh;
@@ -156,7 +156,7 @@ auto make_plane(f32 size_x, f32 size_z, u32 subdivisions, Rgba color) -> MeshDat
     }
     mesh.recompute_bounds();
     return mesh;
-}
+}  // GCOVR_EXCL_LINE
 
 auto make_disc(f32 radius, u32 segments, Rgba color) -> MeshData {
     MeshData mesh;
@@ -178,7 +178,7 @@ auto make_disc(f32 radius, u32 segments, Rgba color) -> MeshData {
     }
     mesh.recompute_bounds();
     return mesh;
-}
+}  // GCOVR_EXCL_LINE
 
 auto make_tapered_cylinder(f32 bottom_radius, f32 top_radius, f32 height, u32 segments, Rgba color) -> MeshData {
     MeshData mesh;
@@ -255,7 +255,7 @@ auto make_tapered_cylinder(f32 bottom_radius, f32 top_radius, f32 height, u32 se
 
     mesh.recompute_bounds();
     return mesh;
-}
+}  // GCOVR_EXCL_LINE
 
 auto make_cylinder(f32 radius, f32 height, u32 segments, Rgba color) -> MeshData {
     return make_tapered_cylinder(radius, radius, height, segments, color);
@@ -282,7 +282,7 @@ auto make_octahedron(f32 radius, Rgba color) -> MeshData {
     }
     mesh.recompute_bounds();
     return mesh;
-}
+}  // GCOVR_EXCL_LINE
 
 auto make_rock(f32 radius, u32 seed, Rgba color) -> MeshData {
     MeshData mesh;
@@ -293,19 +293,62 @@ auto make_rock(f32 radius, u32 seed, Rgba color) -> MeshData {
         points[index] = normalized(Icosahedron::vertices[index]) * (radius * scale);
         points[index].y *= 0.82F;
     }
+    const auto midpoint = [&](u32 first, u32 second) -> Vec3 {
+        const f32 relax = 0.78F + (hash_unit((first * 59U) + (second * 131U) + seed) * 0.26F);
+        Vec3 point = normalized(points[first] + points[second]) * (radius * relax);
+        point.y *= 0.82F;
+        return point;
+    };
     for (const auto& face : Icosahedron::faces) {
-        const Rgba face_color = color * (0.88F + (random.next_float() * 0.18F));
-        add_triangle_outward(mesh,
-                             points[face[0]],
-                             points[face[1]],
-                             points[face[2]],
-                             face_color,
-                             {0.0F, 1.0F},
-                             {1.0F, 1.0F},
-                             {0.5F, 0.0F});
+        const u32 a = face[0];
+        const u32 b = face[1];
+        const u32 c = face[2];
+        const Vec3 m0 = midpoint(a, b);
+        const Vec3 m1 = midpoint(b, c);
+        const Vec3 m2 = midpoint(c, a);
+        const Rgba shade = color * (0.80F + (random.next_float() * 0.24F));
+        add_triangle_outward(mesh, points[a], m0, m2, shade, {0.0F, 1.0F}, {1.0F, 1.0F}, {0.5F, 0.0F});
+        add_triangle_outward(mesh, points[b], m1, m0, shade * 0.96F, {0.0F, 1.0F}, {1.0F, 1.0F}, {0.5F, 0.0F});
+        add_triangle_outward(mesh, points[c], m2, m1, shade * 0.92F, {0.0F, 1.0F}, {1.0F, 1.0F}, {0.5F, 0.0F});
+        add_triangle_outward(mesh, m0, m1, m2, shade * 1.04F, {0.0F, 1.0F}, {1.0F, 1.0F}, {0.5F, 0.0F});
     }
     const MeshData lifted = transform_mesh(mesh, Mat4::translation({0.0F, radius * 0.94F, 0.0F}));
     return lifted;
+}
+
+auto make_gem(f32 radius, u32 seed, Rgba color) -> MeshData {
+    MeshData mesh;
+    Random random(seed);
+    const f32 half = radius * 0.5F;
+    const Vec3 top{0.0F, radius * 1.45F, 0.0F};
+    const Vec3 bottom{0.0F, -radius * 1.05F, 0.0F};
+    std::array<Vec3, 4> equator{};
+    for (u32 index = 0; index < 4U; ++index) {
+        const f32 angle = (static_cast<f32>(index) / 4.0F) * kTau + 0.785398F;
+        equator[index] = {std::cos(angle) * half * 1.9F, 0.0F, std::sin(angle) * half * 1.9F};
+    }
+    const auto facet_color = [&](f32 variation) {
+        if (color.a <= 0.0F) {
+            return color;
+        }
+        return color * variation;
+    };
+    for (u32 index = 0; index < 4U; ++index) {
+        const u32 next = (index + 1U) % 4U;
+        const Vec3 ridge = normalized(equator[index] + equator[next]) * (radius * 1.12F);
+        const Rgba top_shade = facet_color(0.92F + (random.next_float() * 0.16F));
+        const Rgba bottom_shade = facet_color(0.72F + (random.next_float() * 0.18F));
+        add_triangle_outward(mesh, top, equator[index], ridge, top_shade, {0.5F, 1.0F}, {0.0F, 0.0F},
+                             {1.0F, 0.0F});
+        add_triangle_outward(mesh, top, ridge, equator[next], top_shade * 0.94F, {0.5F, 1.0F}, {1.0F, 0.0F},
+                             {0.0F, 0.0F});
+        add_triangle_outward(mesh, bottom, ridge, equator[index], bottom_shade, {0.5F, 0.0F}, {1.0F, 1.0F},
+                             {0.0F, 1.0F});
+        add_triangle_outward(mesh, bottom, equator[next], ridge, bottom_shade * 0.92F, {0.5F, 0.0F}, {0.0F, 1.0F},
+                             {1.0F, 1.0F});
+    }
+    mesh.recompute_bounds();
+    return mesh;
 }
 
 auto make_tree(f32 scale, u32 seed, Rgba trunk_color, Rgba leaf_color) -> MeshData {
@@ -337,7 +380,7 @@ auto make_arch(f32 width, f32 height, f32 thickness, Rgba color) -> MeshData {
                 Mat4::translation({0.0F, height + (pillar * 0.5F), 0.0F}));
     mesh.recompute_bounds();
     return mesh;
-}
+}  // GCOVR_EXCL_LINE
 
 auto make_island(f32 radius, f32 depth, u32 segments, u32 seed, Rgba top_color, Rgba rock_color) -> MeshData {
     MeshData mesh;
@@ -415,7 +458,16 @@ auto make_shadow_quad() -> MeshData {
              QuadUv{Vec2{0.0F, 0.0F}, Vec2{1.0F, 0.0F}, Vec2{1.0F, 1.0F}, Vec2{0.0F, 1.0F}});
     mesh.recompute_bounds();
     return mesh;
-}
+}  // GCOVR_EXCL_LINE
+
+auto make_sprite_quad() -> MeshData {
+    MeshData mesh;
+    add_quad(mesh, {-0.5F, 0.5F, 0.0F}, {0.5F, 0.5F, 0.0F}, {0.5F, -0.5F, 0.0F}, {-0.5F, -0.5F, 0.0F},
+             {0.0F, 0.0F, 1.0F}, {1.0F, 1.0F, 1.0F, 1.0F},
+             QuadUv{Vec2{0.0F, 0.0F}, Vec2{1.0F, 0.0F}, Vec2{1.0F, 1.0F}, Vec2{0.0F, 1.0F}});
+    mesh.recompute_bounds();
+    return mesh;
+}  // GCOVR_EXCL_LINE
 
 auto make_standard_library() -> MeshLibrary {
     MeshLibrary library;
@@ -425,12 +477,14 @@ auto make_standard_library() -> MeshLibrary {
     library.add("cylinder", make_cylinder(0.5F, 2.0F, 8, Rgba{}));
     library.add("cone", make_cone(0.5F, 2.0F, 8, Rgba{}));
     library.add("octahedron", make_octahedron(0.5F, Rgba{}));
+    library.add("gem", make_gem(0.5F, 3U, Rgba{}));
     library.add("rock", make_rock(1.0F, 7U, Rgba{}));
     library.add("tree", make_tree(1.0F, 11U, palette::kStoneDark, palette::kGrassDark));
     library.add("arch", make_arch(3.4F, 3.0F, 0.45F, Rgba{}));
-    library.add("island", make_island(14.0F, 5.0F, 22, 5U, palette::kGrass, palette::kStoneDark));
+    library.add("island", make_island(14.0F, 5.0F, 48, 5U, palette::kGrass, palette::kStoneDark));
     library.add("shadow", make_shadow_quad());
+    library.add("sprite", make_sprite_quad());
     return library;
-}
+}  // GCOVR_EXCL_LINE
 
 }  // namespace dk

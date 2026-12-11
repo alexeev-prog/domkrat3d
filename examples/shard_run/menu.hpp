@@ -17,6 +17,7 @@ struct CameraSettings {
     dk::f32 sensitivity{1.0F};
     dk::f32 distance{6.2F};
     dk::f32 fov{58.0F};
+    bool invert_x{false};
     bool invert_y{false};
     bool shake{true};
 };
@@ -30,20 +31,27 @@ enum class SettingId : dk::u8 {
     Vignette,
     Grain,
     Scanlines,
+    Dither,
+    ColorLevels,
     Chromatic,
     Letterbox,
     ToneMap,
+    LinearFilter,
     CameraDistance,
     CameraFov,
     MouseSensitivity,
+    InvertX,
     InvertY,
     CameraShake,
     ShowFps,
+    MusicVolume,
+    SfxVolume,
+    Mute,
     Count
 };
 
 inline constexpr dk::usize kSettingCount = static_cast<dk::usize>(SettingId::Count);
-inline constexpr dk::usize kMaxMenuItems = 24U;
+inline constexpr dk::usize kMaxMenuItems = 32U;
 
 struct MenuList {
     std::array<dk::Rect, kMaxMenuItems> items{};

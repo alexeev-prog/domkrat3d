@@ -23,6 +23,18 @@ auto to_string(Ps2Preset preset) noexcept -> const char* {
             return "modern-uhd";
         case Ps2Preset::Cinematic:
             return "cinematic";
+        case Ps2Preset::Ps1:
+            return "ps1";
+        case Ps2Preset::N64:
+            return "n64";
+        case Ps2Preset::Dreamcast:
+            return "dreamcast";
+        case Ps2Preset::Crt:
+            return "crt";
+        case Ps2Preset::Vhs:
+            return "vhs";
+        case Ps2Preset::GameBoy:
+            return "gameboy";
     }
     return "ps2-wide";
 }
@@ -48,6 +60,24 @@ auto parse_preset(std::string_view name) noexcept -> Ps2Preset {
     }
     if (name == "cinematic" || name == "film") {
         return Ps2Preset::Cinematic;
+    }
+    if (name == "ps1" || name == "playstation") {
+        return Ps2Preset::Ps1;
+    }
+    if (name == "n64" || name == "nintendo64") {
+        return Ps2Preset::N64;
+    }
+    if (name == "dreamcast" || name == "dc") {
+        return Ps2Preset::Dreamcast;
+    }
+    if (name == "crt" || name == "crt-tv") {
+        return Ps2Preset::Crt;
+    }
+    if (name == "vhs" || name == "vhs-tape") {
+        return Ps2Preset::Vhs;
+    }
+    if (name == "gameboy" || name == "gb") {
+        return Ps2Preset::GameBoy;
     }
     return Ps2Preset::Ps2Wide;
 }
@@ -145,6 +175,102 @@ auto PostFxSettings::preset(Ps2Preset selected) noexcept -> PostFxSettings {
             settings.style = Ps2Preset::ModernUhd;
             settings.virtual_height = 2160U;
             break;
+        case Ps2Preset::Ps1:
+            settings.virtual_height = 240U;
+            settings.snap_strength = 0.80F;
+            settings.affine_strength = 0.50F;
+            settings.scanlines = 0.12F;
+            settings.vignette = 0.28F;
+            settings.grain = 0.06F;
+            settings.chromatic_aberration = 0.9F;
+            settings.barrel = 0.05F;
+            settings.bloom = 0.04F;
+            settings.exposure = 1.05F;
+            settings.color_levels = 16U;
+            settings.dither = true;
+            settings.tint_r = 1.0F;
+            settings.tint_g = 0.96F;
+            settings.tint_b = 0.90F;
+            break;
+        case Ps2Preset::N64:
+            settings.virtual_height = 360U;
+            settings.snap_strength = 0.35F;
+            settings.affine_strength = 0.04F;
+            settings.scanlines = 0.0F;
+            settings.vignette = 0.18F;
+            settings.grain = 0.02F;
+            settings.chromatic_aberration = 0.2F;
+            settings.barrel = 0.01F;
+            settings.bloom = 0.08F;
+            settings.exposure = 1.08F;
+            settings.color_levels = 64U;
+            settings.dither = true;
+            settings.tint_r = 1.0F;
+            settings.tint_g = 0.98F;
+            settings.tint_b = 0.95F;
+            break;
+        case Ps2Preset::Dreamcast:
+            settings.virtual_height = 480U;
+            settings.snap_strength = 0.20F;
+            settings.affine_strength = 0.0F;
+            settings.scanlines = 0.02F;
+            settings.vignette = 0.15F;
+            settings.grain = 0.015F;
+            settings.chromatic_aberration = 0.1F;
+            settings.barrel = 0.005F;
+            settings.bloom = 0.09F;
+            settings.exposure = 1.05F;
+            settings.color_levels = 128U;
+            settings.dither = false;
+            break;
+        case Ps2Preset::Crt:
+            settings.virtual_height = 720U;
+            settings.snap_strength = 0.30F;
+            settings.affine_strength = 0.05F;
+            settings.scanlines = 0.18F;
+            settings.vignette = 0.35F;
+            settings.grain = 0.03F;
+            settings.chromatic_aberration = 0.7F;
+            settings.barrel = 0.08F;
+            settings.bloom = 0.12F;
+            settings.exposure = 1.10F;
+            settings.color_levels = 64U;
+            settings.dither = true;
+            break;
+        case Ps2Preset::Vhs:
+            settings.virtual_height = 360U;
+            settings.snap_strength = 0.40F;
+            settings.affine_strength = 0.10F;
+            settings.scanlines = 0.10F;
+            settings.vignette = 0.22F;
+            settings.grain = 0.12F;
+            settings.chromatic_aberration = 2.4F;
+            settings.barrel = 0.02F;
+            settings.bloom = 0.10F;
+            settings.exposure = 1.06F;
+            settings.color_levels = 64U;
+            settings.dither = true;
+            settings.tint_r = 0.94F;
+            settings.tint_g = 0.98F;
+            settings.tint_b = 1.0F;
+            break;
+        case Ps2Preset::GameBoy:
+            settings.virtual_height = 240U;
+            settings.snap_strength = 0.70F;
+            settings.affine_strength = 0.35F;
+            settings.scanlines = 0.08F;
+            settings.vignette = 0.20F;
+            settings.grain = 0.05F;
+            settings.chromatic_aberration = 0.2F;
+            settings.barrel = 0.02F;
+            settings.bloom = 0.04F;
+            settings.exposure = 1.0F;
+            settings.color_levels = 16U;
+            settings.dither = false;
+            settings.tint_r = 0.55F;
+            settings.tint_g = 0.85F;
+            settings.tint_b = 0.45F;
+            break;
         case Ps2Preset::Cinematic:
             settings.virtual_height = 1080U;
             settings.snap_strength = 0.0F;
@@ -231,6 +357,14 @@ auto PostFxSettings::validate(std::string* error) const -> bool {
     }
     if (!std::isfinite(letterbox) || letterbox < 0.0F || letterbox > 0.3F) {
         return reject("letterbox must be in [0, 0.3]");
+    }
+    if (!std::isfinite(tint_r) || !std::isfinite(tint_g) || !std::isfinite(tint_b) || tint_r < 0.0F ||
+        tint_r > 2.0F || tint_g < 0.0F || tint_g > 2.0F || tint_b < 0.0F || tint_b > 2.0F) {
+        return reject("tint channels must be in [0, 2]");
+    }
+    if (!std::isfinite(music_volume) || music_volume < 0.0F || music_volume > 1.0F ||
+        !std::isfinite(sfx_volume) || sfx_volume < 0.0F || sfx_volume > 1.0F) {
+        return reject("audio volumes must be in [0, 1]");
     }
     if (color_levels < 2U || color_levels > 256U) {
         return reject("color levels must be in [2, 256]");

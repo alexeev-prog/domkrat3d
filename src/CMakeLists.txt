@@ -9,6 +9,10 @@ set(
     assets/texture.cpp
     assets/obj_loader.cpp
     assets/image_loader.cpp
+    audio/audio.cpp
+    audio/mixer.cpp
+    audio/synth.cpp
+    audio/wav.cpp
     game/cli.cpp
     game/input.cpp
     game/particles.cpp
@@ -42,6 +46,7 @@ if(DOMKRAT3D_BUILD_RUNTIME)
     set(
         DOMKRAT3D_ENGINE_SOURCES
         engine/application.cpp
+        engine/audio_engine.cpp
         platform/glfw_window.cpp
         engine/vulkan/vulkan_common.cpp
         engine/vulkan/vulkan_device.cpp
@@ -50,6 +55,8 @@ if(DOMKRAT3D_BUILD_RUNTIME)
     )
 
     include("${PROJECT_SOURCE_DIR}/cmake/Shaders.cmake")
+
+    find_package(ALSA QUIET)
 
     add_library(domkrat3d_engine STATIC ${DOMKRAT3D_ENGINE_SOURCES})
     add_library(domkrat3d::engine ALIAS domkrat3d_engine)
@@ -69,6 +76,11 @@ if(DOMKRAT3D_BUILD_RUNTIME)
         PUBLIC domkrat3d::core
         PRIVATE Vulkan::Vulkan glfw $<BUILD_INTERFACE:domkrat3d::warnings>
     )
+
+    if(ALSA_FOUND)
+        target_compile_definitions(domkrat3d_engine PRIVATE DOMKRAT3D_HAS_ALSA=1)
+        target_link_libraries(domkrat3d_engine PRIVATE ALSA::ALSA)
+    endif()
     set_target_properties(domkrat3d_engine PROPERTIES OUTPUT_NAME domkrat3d_engine EXPORT_NAME engine)
 
     domkrat3d_compile_shaders(domkrat3d_engine)

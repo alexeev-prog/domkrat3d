@@ -17,10 +17,14 @@ namespace {
 
 constexpr std::array<f32, 7> kRenderScales{0.5F, 0.67F, 0.75F, 1.0F, 1.25F, 1.5F, 2.0F};
 constexpr std::array<f32, 5> kFxaaLevels{0.0F, 0.35F, 0.5F, 0.75F, 1.0F};
-constexpr std::array<const char*, 8> kPresetNames{
-    "PS2 CLASSIC", "PS2 WIDE", "PS2 HD", "CLEAN LOWPOLY", "MODERN FHD", "MODERN QHD", "MODERN UHD", "CINEMATIC"};
+constexpr std::array<const char*, 14> kPresetNames{
+    "PS2 CLASSIC", "PS2 WIDE", "PS2 HD", "CLEAN LOWPOLY", "MODERN FHD", "MODERN QHD", "MODERN UHD",
+    "CINEMATIC", "PS1", "N64", "DREAMCAST", "CRT", "VHS", "GAMEBOY"};
 
 auto ui_scale(f32 virtual_height) noexcept -> f32 {
+    if (virtual_height < 300.0F) {
+        return 0.66F;
+    }
     return dk::clamp(virtual_height / 360.0F, 1.0F, 2.4F);
 }
 
@@ -92,20 +96,24 @@ auto settings_list(f32 vw, f32 vh) -> MenuList {
     MenuList list;
     const dk::Rect panel = panel_rect(Screen::Settings, vw, vh);
     const f32 s = ui_scale(vh);
-    const f32 inset = 24.0F * s;
-    const f32 column_gap = 18.0F * s;
-    const f32 column_width = (panel.width - (inset * 2.0F) - column_gap) * 0.5F;
-    const f32 row_height = 20.0F * s;
-    const f32 top = panel.y + 58.0F * s;
+    const bool compact = vh < 300.0F;
+    const dk::usize columns = compact ? 2U : 3U;
+    const f32 inset = (compact ? 9.0F : 24.0F * s);
+    const f32 column_gap = (compact ? 6.0F : 14.0F * s);
+    const dk::usize rows = (kSettingCount + columns - 1U) / columns;
+    const f32 column_width = (panel.width - (inset * 2.0F) - (column_gap * static_cast<f32>(columns - 1U))) /
+                             static_cast<f32>(columns);
+    const f32 row_height = compact ? 10.5F : 20.0F * s;
+    const f32 top = panel.y + (compact ? 31.0F : 58.0F * s);
     for (dk::usize index = 0; index < kSettingCount; ++index) {
-        const bool right = index >= 9U;
-        const dk::usize row = right ? index - 9U : index;
-        const f32 x = right ? panel.x + inset + column_width + column_gap : panel.x + inset;
-        list.add({x, top + (static_cast<f32>(row) * row_height), column_width, row_height - (2.0F * s)});
+        const dk::usize column = index / rows;
+        const dk::usize row = index % rows;
+        const f32 x = panel.x + inset + (static_cast<f32>(column) * (column_width + column_gap));
+        list.add({x, top + (static_cast<f32>(row) * row_height), column_width, row_height - (compact ? 1.0F : 2.0F * s)});
     }
-    const f32 back_height = 26.0F * s;
+    const f32 back_height = compact ? 19.0F : 26.0F * s;
     list.add({panel.x + inset,
-              panel.bottom() - back_height - (14.0F * s),
+              panel.bottom() - back_height - (compact ? 7.0F : 14.0F * s),
               panel.width - (inset * 2.0F),
               back_height});
     return list;
@@ -119,6 +127,17 @@ auto format_number(f32 value, int precision) -> std::string {
 
 auto toggle_text(bool enabled) -> const char* {
     return enabled ? "ON" : "OFF";
+}
+
+auto step_index(dk::usize current, dk::i32 delta, dk::usize count) -> dk::usize {
+    const dk::i32 next = static_cast<dk::i32>(current) + delta;
+    if (next < 0) {
+        return 0U;
+    }
+    if (next >= static_cast<dk::i32>(count)) {
+        return count - 1U;
+    }
+    return static_cast<dk::usize>(next);
 }
 
 auto nearest_index(const std::array<f32, 7>& values, f32 value) -> dk::usize {
@@ -222,9 +241,10 @@ auto menu_hit_test(const MenuList& menu, dk::Vec2 point) -> std::optional<dk::us
 
 auto setting_label(SettingId setting) noexcept -> const char* {
     static constexpr std::array<const char*, kSettingCount> kLabels{
-        "STYLE PRESET", "RENDER SCALE", "FXAA",       "SHARPEN",     "BLOOM",        "VIGNETTE",
-        "GRAIN",        "SCANLINES",    "CHROMATIC",  "LETTERBOX",   "TONE MAP",     "CAMERA DISTANCE",
-        "CAMERA FOV",   "MOUSE SENS",   "INVERT Y",   "CAMERA SHAKE", "SHOW FPS"};
+        "STYLE PRESET", "RENDER SCALE", "FXAA",       "SHARPEN",   "BLOOM",      "VIGNETTE",
+        "GRAIN",        "SCANLINES",    "DITHER",     "COLOR LEVELS", "CHROMATIC",  "LETTERBOX",
+        "TONE MAP",     "TEXTURE FILTER", "CAMERA DIST", "CAMERA FOV", "MOUSE SENS", "INVERT X",
+        "INVERT Y",     "CAMERA SHAKE", "SHOW FPS",   "MUSIC VOL",   "SFX VOL",    "MUTE"};
     const auto index = static_cast<dk::usize>(setting);
     return index < kLabels.size() ? kLabels[index] : "";
 }
@@ -252,24 +272,38 @@ auto settings_value_text(SettingId setting,
             return format_number(post.grain, 2);
         case SettingId::Scanlines:
             return format_number(post.scanlines, 2);
+        case SettingId::Dither:
+            return toggle_text(post.dither);
+        case SettingId::ColorLevels:
+            return std::to_string(post.color_levels);
         case SettingId::Chromatic:
             return format_number(post.chromatic_aberration, 2);
         case SettingId::Letterbox:
             return format_number(post.letterbox, 2);
         case SettingId::ToneMap:
             return toggle_text(post.tone_map);
+        case SettingId::LinearFilter:
+            return toggle_text(post.linear_filter);
         case SettingId::CameraDistance:
             return format_number(camera.distance, 2);
         case SettingId::CameraFov:
             return format_number(camera.fov, 1) + " DEG";
         case SettingId::MouseSensitivity:
             return format_number(camera.sensitivity, 2) + "X";
+        case SettingId::InvertX:
+            return toggle_text(camera.invert_x);
         case SettingId::InvertY:
             return toggle_text(camera.invert_y);
         case SettingId::CameraShake:
             return toggle_text(camera.shake);
         case SettingId::ShowFps:
             return toggle_text(show_fps);
+        case SettingId::MusicVolume:
+            return format_number(post.music_volume, 2);
+        case SettingId::SfxVolume:
+            return format_number(post.sfx_volume, 2);
+        case SettingId::Mute:
+            return toggle_text(post.mute);
         case SettingId::Count:
             break;
     }
@@ -290,23 +324,25 @@ void apply_setting_delta(SettingId setting,
             const dk::i32 count = static_cast<dk::i32>(dk::kStylePresetCount);
             const dk::i32 current = static_cast<dk::i32>(post.style);
             const dk::i32 next = (current + delta + count) % count;
+            const f32 music_volume = post.music_volume;
+            const f32 sfx_volume = post.sfx_volume;
+            const bool mute = post.mute;
             post = dk::PostFxSettings::preset(dk::preset_at(static_cast<dk::u32>(next)));
+            post.music_volume = music_volume;
+            post.sfx_volume = sfx_volume;
+            post.mute = mute;
             break;
         }
         case SettingId::RenderScale: {
             const auto index = nearest_index(kRenderScales, post.render_scale);
-            const dk::i32 next = std::clamp(static_cast<dk::i32>(index) + delta,
-                                            0,
-                                            static_cast<dk::i32>(kRenderScales.size() - 1U));
-            post.render_scale = kRenderScales[static_cast<dk::usize>(next)];
+            const dk::usize next = step_index(index, delta, kRenderScales.size());
+            post.render_scale = kRenderScales[next];
             break;
         }
         case SettingId::Fxaa: {
             const auto index = nearest_index(kFxaaLevels, post.fxaa);
-            const dk::i32 next = std::clamp(static_cast<dk::i32>(index) + delta,
-                                            0,
-                                            static_cast<dk::i32>(kFxaaLevels.size() - 1U));
-            post.fxaa = kFxaaLevels[static_cast<dk::usize>(next)];
+            const dk::usize next = step_index(index, delta, kFxaaLevels.size());
+            post.fxaa = kFxaaLevels[next];
             break;
         }
         case SettingId::Sharpening:
@@ -324,6 +360,22 @@ void apply_setting_delta(SettingId setting,
         case SettingId::Scanlines:
             post.scanlines = dk::clamp(post.scanlines + (direction * 0.02F), 0.0F, 1.0F);
             break;
+        case SettingId::Dither:
+            post.dither = !post.dither;
+            break;
+        case SettingId::ColorLevels: {
+            static constexpr std::array<u32, 7> kLevels{4U, 8U, 16U, 32U, 64U, 128U, 256U};
+            u32 index = 0;
+            for (u32 candidate = 1; candidate < kLevels.size(); ++candidate) {
+                if (std::abs(static_cast<i32>(kLevels[candidate]) - static_cast<i32>(post.color_levels)) <
+                    std::abs(static_cast<i32>(kLevels[index]) - static_cast<i32>(post.color_levels))) {
+                    index = candidate;
+                }
+            }
+            const dk::usize next = step_index(index, delta, kLevels.size());
+            post.color_levels = kLevels[next];
+            break;
+        }
         case SettingId::Chromatic:
             post.chromatic_aberration = dk::clamp(post.chromatic_aberration + (direction * 0.1F), 0.0F, 2.0F);
             break;
@@ -332,6 +384,9 @@ void apply_setting_delta(SettingId setting,
             break;
         case SettingId::ToneMap:
             post.tone_map = !post.tone_map;
+            break;
+        case SettingId::LinearFilter:
+            post.linear_filter = !post.linear_filter;
             break;
         case SettingId::CameraDistance:
             camera.distance = dk::clamp(camera.distance - (direction * 0.25F), 3.0F, 10.0F);
@@ -342,6 +397,9 @@ void apply_setting_delta(SettingId setting,
         case SettingId::MouseSensitivity:
             camera.sensitivity = dk::clamp(camera.sensitivity + (direction * 0.1F), 0.3F, 3.0F);
             break;
+        case SettingId::InvertX:
+            camera.invert_x = !camera.invert_x;
+            break;
         case SettingId::InvertY:
             camera.invert_y = !camera.invert_y;
             break;
@@ -350,6 +408,15 @@ void apply_setting_delta(SettingId setting,
             break;
         case SettingId::ShowFps:
             show_fps = !show_fps;
+            break;
+        case SettingId::MusicVolume:
+            post.music_volume = dk::clamp(post.music_volume + (direction * 0.05F), 0.0F, 1.0F);
+            break;
+        case SettingId::SfxVolume:
+            post.sfx_volume = dk::clamp(post.sfx_volume + (direction * 0.05F), 0.0F, 1.0F);
+            break;
+        case SettingId::Mute:
+            post.mute = !post.mute;
             break;
         case SettingId::Count:
             break;
@@ -371,6 +438,7 @@ void draw_menu(dk::UiBatch& ui,
                dk::f32 virtual_width,
                dk::f32 virtual_height) {
     const f32 s = ui_scale(virtual_height);
+    const bool compact = virtual_height < 300.0F;
     const dk::Rect panel = panel_rect(screen, virtual_width, virtual_height);
     const dk::Rgba accent = level_at(selected_level).accent;
     const dk::Rgba paper = dk::palette::kPaper;
@@ -392,21 +460,26 @@ void draw_menu(dk::UiBatch& ui,
                 ui.add_rect({rect.x, rect.y, 2.0F * s, rect.height}, accent.with_alpha(0.8F));
             }
             const auto setting = static_cast<SettingId>(index);
-            ui.add_text({rect.x + 6.0F * s, rect.y + 4.0F * s},
+            const f32 row_text = compact ? 1.1F : 1.0F * s;
+            const f32 row_y = rect.y + (compact ? 1.0F : 4.0F * s);
+            const f32 row_pad = compact ? 3.0F : 6.0F * s;
+            ui.add_text({rect.x + row_pad, row_y},
                         setting_label(setting),
-                        1.0F * s,
+                        row_text,
                         is_selected ? paper : paper.with_alpha(0.68F));
-            ui.add_text_right({rect.right() - 6.0F * s, rect.y + 4.0F * s},
+            ui.add_text_right({rect.right() - row_pad, row_y},
                               settings_value_text(setting, post, camera, show_fps),
-                              1.0F * s,
+                              row_text,
                               is_selected ? accent : paper.with_alpha(0.9F));
         }
         const dk::Rect back = list.items[kSettingCount];
         draw_button(ui, back, "BACK", selected == kSettingCount, accent, s);
-        ui.add_text_centered({panel.x + (panel.width * 0.5F), panel.bottom() - 50.0F * s},
-                             "UP/DOWN SELECT   LEFT/RIGHT CHANGE   ESC BACK",
-                             0.85F * s,
-                             paper.with_alpha(0.55F));
+        if (!compact) {
+            ui.add_text_centered({panel.x + (panel.width * 0.5F), panel.bottom() - 50.0F * s},
+                                 "UP/DOWN SELECT   LEFT/RIGHT CHANGE   ESC BACK",
+                                 0.85F * s,
+                                 paper.with_alpha(0.55F));
+        }
         return;
     }
 
@@ -431,7 +504,7 @@ void draw_menu(dk::UiBatch& ui,
     if (subheading[0] != '\0') {
         ui.add_text_centered({panel.x + (panel.width * 0.5F), panel.y + 52.0F * s},
                              subheading,
-                             1.1F * s,
+                             1.1F,
                              accent.with_alpha(0.95F));
     }
 
@@ -444,7 +517,7 @@ void draw_menu(dk::UiBatch& ui,
         }
         ui.add_text_centered({panel.x + (panel.width * 0.5F), panel.y + 82.0F * s},
                              line.str(),
-                             1.1F * s,
+                             1.1F,
                              paper.with_alpha(0.8F));
     }
 
@@ -458,7 +531,7 @@ void draw_menu(dk::UiBatch& ui,
                 const dk::Rect rect = list.items[index];
                 ui.add_text_right({rect.right() - 8.0F * s, rect.y + 5.0F * s},
                                   format_number(best, 1) + " S",
-                                  0.9F * s,
+                                  compact ? 1.1F : 0.9F * s,
                                   paper.with_alpha(0.6F));
             }
         }
@@ -472,13 +545,14 @@ void draw_menu(dk::UiBatch& ui,
     }
     ui.add_text_centered({panel.x + (panel.width * 0.5F), panel.bottom() - 22.0F * s},
                          hint,
-                         0.9F * s,
+                         compact ? 1.1F : 0.9F * s,
                          paper.with_alpha(0.55F));
 
     if (show_fps) {
         std::ostringstream stats;
         stats << "FPS " << static_cast<dk::i32>(fps + 0.5F);
-        ui.add_text_right({virtual_width - 12.0F * s, 10.0F * s}, stats.str(), 1.0F * s, paper.with_alpha(0.6F));
+        ui.add_text_right({virtual_width - 12.0F * s, 10.0F * s}, stats.str(),
+                          compact ? 1.1F : 1.0F * s, paper.with_alpha(0.6F));
     }
 }
 

@@ -66,6 +66,8 @@ auto map_key(int key) -> std::optional<Key> {
             return Key::Num3;
         case GLFW_KEY_4:
             return Key::Num4;
+        case GLFW_KEY_C:
+            return Key::C;
         default:
             return std::nullopt;
     }

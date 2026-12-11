@@ -18,6 +18,20 @@ auto approach_angle(f32 current, f32 target, f32 amount) noexcept -> f32 {
     return current + (sign_of(delta) * amount);
 }
 
+auto support_height(Vec2 point, f32 height, std::span<const CircleObstacle> obstacles) noexcept -> f32 {
+    f32 support = 0.0F;
+    for (const CircleObstacle& obstacle : obstacles) {
+        if (obstacle.height <= 0.0F || height < obstacle.height - 0.06F) {
+            continue;
+        }
+        const f32 radius = obstacle.radius * 0.92F;
+        if (length_squared(point - obstacle.center) <= radius * radius) {
+            support = std::max(support, obstacle.height);
+        }
+    }
+    return support;
+}
+
 }  // namespace
 
 Player::Player(PlayerConfig config)
@@ -33,6 +47,17 @@ void Player::spawn(Vec3 position) noexcept {
     coyote_timer_ = config_.coyote_time;
     landing_impact_ = 0.0F;
     grounded_ = true;
+    climbing_ = false;
+    dashing_ = false;
+    climb_height_ = 0.0F;
+    climb_progress_ = 0.0F;
+    climb_center_ = {};
+    climb_normal_ = {};
+    climb_radius_ = 0.0F;
+    dash_timer_ = 0.0F;
+    dash_cooldown_ = 0.0F;
+    dash_direction_ = {};
+    action_flags_ = 0U;
 }
 
 auto Player::horizontal_speed() const noexcept -> f32 {
@@ -43,6 +68,12 @@ auto Player::consume_landing_impact() noexcept -> f32 {
     const f32 impact = landing_impact_;
     landing_impact_ = 0.0F;
     return impact;
+}
+
+auto Player::consume_action_flags() noexcept -> u32 {
+    const u32 flags = action_flags_;
+    action_flags_ = 0U;
+    return flags;
 }
 
 void Player::update(f32 delta_seconds,
@@ -62,7 +93,7 @@ void Player::update(f32 delta_seconds,
         coyote_timer_ = std::max(0.0F, coyote_timer_ - delta);
     }
 
-    if (jump_buffer_ > 0.0F && coyote_timer_ > 0.0F) {
+    if (jump_buffer_ > 0.0F && coyote_timer_ > 0.0F && !climbing_) {
         velocity_.y = config_.jump_speed;
         grounded_ = false;
         jump_buffer_ = 0.0F;
@@ -78,12 +109,91 @@ void Player::update(f32 delta_seconds,
     if (wish_length > 1.0F) {
         wish = wish / wish_length;
     }
+    const Vec3 wish_direction = normalized(wish);
+
+    dash_cooldown_ = std::max(0.0F, dash_cooldown_ - delta);
+
+    if (climbing_) {
+        if (input.jump) {
+            climbing_ = false;
+            grounded_ = false;
+            velocity_.y = config_.jump_speed * 0.85F;
+            jump_buffer_ = 0.0F;
+        } else if (input.climb) {
+            position_.y += config_.climb_speed * delta;
+            climb_progress_ = climb_height_ > 0.0F ? clamp(position_.y / climb_height_, 0.0F, 1.0F) : 1.0F;
+            const Vec2 side = climb_center_ + (climb_normal_ * (climb_radius_ + (config_.radius * 0.72F)));
+            position_.x = side.x;
+            position_.z = side.y;
+            velocity_ = {};
+            if (position_.y >= climb_height_) {
+                position_.y = climb_height_;
+                climbing_ = false;
+                grounded_ = true;
+                const Vec2 top = climb_center_ + (climb_normal_ * (climb_radius_ * 0.35F));
+                position_.x = top.x;
+                position_.z = top.y;
+                climb_progress_ = 1.0F;
+            }
+        } else {
+            climbing_ = false;
+            grounded_ = false;
+            velocity_ = {};
+        }
+        lean_ = lerp(lean_, 0.0F, 1.0F - std::exp(-10.0F * delta));
+        return;
+    }
+
+    if (input.climb && !dashing_) {
+        const Vec2 point{position_.x, position_.z};
+        for (const CircleObstacle& obstacle : obstacles) {
+            if (!obstacle.climbable || obstacle.height <= 0.1F || position_.y >= obstacle.height - 0.05F) {
+                continue;
+            }
+            const Vec2 offset = point - obstacle.center;
+            const f32 distance_to_obstacle = length(offset);
+            if (distance_to_obstacle > obstacle.radius + config_.radius + 0.35F) {
+                continue;
+            }
+            climbing_ = true;
+            grounded_ = false;
+            dashing_ = false;
+            velocity_ = {};
+            climb_center_ = obstacle.center;
+            climb_radius_ = obstacle.radius;
+            climb_height_ = obstacle.height;
+            climb_normal_ = distance_to_obstacle > kEpsilon ? offset / distance_to_obstacle : Vec2{1.0F, 0.0F};
+            const Vec2 side = climb_center_ + (climb_normal_ * (climb_radius_ + (config_.radius * 0.72F)));
+            position_.x = side.x;
+            position_.z = side.y;
+            climb_progress_ = clamp(position_.y / climb_height_, 0.0F, 1.0F);
+            action_flags_ |= kPlayerActionClimb;
+            return;
+        }
+    }
+
+    if (input.dash && !dashing_ && dash_cooldown_ <= 0.0F) {
+        dashing_ = true;
+        dash_timer_ = config_.dash_time;
+        dash_cooldown_ = config_.dash_cooldown;
+        dash_direction_ = length_squared(wish_direction) > kEpsilon
+                              ? Vec2{wish_direction.x, wish_direction.z}
+                              : Vec2{std::sin(facing_yaw_), std::cos(facing_yaw_)};
+        action_flags_ |= kPlayerActionDash;
+    }
 
     Vec3 horizontal{velocity_.x, 0.0F, velocity_.z};
     const f32 target_speed = input.sprint ? config_.sprint_speed : config_.walk_speed;
     f32 lean_target = 0.0F;
 
-    if (wish_length > kMinMoveSpeed) {
+    if (dashing_) {
+        dash_timer_ -= delta;
+        horizontal = Vec3{dash_direction_.x, 0.0F, dash_direction_.y} * config_.dash_speed;
+        if (dash_timer_ <= 0.0F) {
+            dashing_ = false;
+            horizontal = horizontal * 0.45F;
+        }
+    } else if (wish_length > kMinMoveSpeed) {
         const Vec3 target = normalized(wish) * target_speed;
         const f32 blend = std::min(1.0F, config_.acceleration * delta);
         horizontal = horizontal + ((target - horizontal) * blend);
@@ -103,23 +213,32 @@ void Player::update(f32 delta_seconds,
     velocity_.x = horizontal.x;
     velocity_.z = horizontal.z;
 
+    move_horizontal(delta, arena_radius, obstacles);
+
+    const Vec2 point{position_.x, position_.z};
+    const f32 support = support_height(point, position_.y, obstacles);
+    if (grounded_) {
+        if (position_.y > support + 0.06F) {
+            grounded_ = false;
+            velocity_.y = 0.0F;
+        } else {
+            position_.y = support;
+            velocity_.y = 0.0F;
+        }
+    }
     if (!grounded_) {
         velocity_.y -= config_.gravity * delta;
         position_.y += velocity_.y * delta;
-        if (position_.y <= 0.0F) {
+        const f32 landing = support_height(point, position_.y, obstacles);
+        if (position_.y <= landing) {
             if (velocity_.y < 0.0F) {
                 landing_impact_ = -velocity_.y;
             }
-            position_.y = 0.0F;
+            position_.y = landing;
             velocity_.y = 0.0F;
             grounded_ = true;
         }
-    } else {
-        position_.y = 0.0F;
-        velocity_.y = 0.0F;
     }
-
-    move_horizontal(delta, arena_radius, obstacles);
 }
 
 void Player::move_horizontal(f32 delta_seconds,
@@ -141,6 +260,9 @@ void Player::move_horizontal(f32 delta_seconds,
     }
 
     for (const CircleObstacle& obstacle : obstacles) {
+        if (obstacle.height > 0.1F && position_.y >= obstacle.height - 0.05F) {
+            continue;
+        }
         const Vec2 offset = position_2d - obstacle.center;
         const f32 minimum = obstacle.radius + config_.radius;
         const f32 distance_to_obstacle = length(offset);

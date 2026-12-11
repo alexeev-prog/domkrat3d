@@ -8,11 +8,15 @@
 #include "domkrat3d/assets/mesh_factory.hpp"
 #include "domkrat3d/assets/obj_loader.hpp"
 #include "domkrat3d/assets/palette.hpp"
+#include "domkrat3d/audio/wav.hpp"
 #include "hud.hpp"
 #include "robot.hpp"
 #include "shard_run_game.hpp"
 
 namespace shard_run {
+
+using dk::SfxKind;
+using dk::u32;
 
 namespace {
 
@@ -33,6 +37,11 @@ auto theme_tint(dk::Rgba base, dk::Rgba target) noexcept -> dk::Rgba {
         return dk::clamp(to / std::max(from, 0.05F), 0.0F, 2.4F);
     };
     return {channel(base.r, target.r), channel(base.g, target.g), channel(base.b, target.b), 1.0F};
+}
+
+auto billboard_rotation(dk::f32 yaw, dk::f32 pitch) noexcept -> dk::Quat {
+    return dk::normalized(dk::from_axis_angle({0.0F, 1.0F, 0.0F}, yaw) *
+                          dk::from_axis_angle({1.0F, 0.0F, 0.0F}, pitch));
 }
 
 auto shadow_material() noexcept -> dk::Material {
@@ -56,7 +65,7 @@ ShardRunGame::ShardRunGame(dk::u64 seed, dk::PostFxSettings post, bool auto_star
 void ShardRunGame::load_assets() {
     library_ = dk::make_standard_library();
     library_.add("pillar", dk::make_tapered_cylinder(0.55F, 0.42F, 3.2F, 6, dk::Rgba{}));
-    library_.add("shard", dk::make_octahedron(0.32F, dk::Rgba{}));
+    library_.add("shard", dk::make_gem(0.32F, 3U, dk::Rgba{}));
     library_.add("shard_core", dk::make_octahedron(0.13F, dk::Rgba{}));
 
     for (dk::u32 index = 0; index < kLevelCount; ++index) {
@@ -79,6 +88,7 @@ void ShardRunGame::load_assets() {
     shard_ = *library_.find("shard");
     shard_core_ = *library_.find("shard_core");
     shadow_ = *library_.find("shadow");
+    sprite_ = *library_.find("sprite");
     level_islands_[0] = *library_.find("island_0");
     level_islands_[1] = *library_.find("island_1");
     level_islands_[2] = *library_.find("island_2");
@@ -110,14 +120,79 @@ void ShardRunGame::load_assets() {
     }
 }
 
+void ShardRunGame::load_audio_assets() {
+    if (audio_ == nullptr || !audio_->available()) {
+        return;
+    }
+    for (u32 index = 0; index < static_cast<u32>(SfxKind::Count); ++index) {
+        sfx_[index] = dk::make_sfx(static_cast<SfxKind>(index));
+    }
+    for (u32 index = 0; index < 3U; ++index) {
+        music_[index] = dk::make_music_track(0x51A7E5U + (index * 977U));
+    }
+    music_[3] = dk::make_music_track(0x51A7E5U + 1999U);
+
+    static constexpr const char* kSfxNames[]{"jump", "land", "collect", "click", "dash", "climb", "win", "lose"};
+    static constexpr const char* kMusicNames[]{"music_dusk", "music_frost", "music_ember", "music_menu"};
+    std::error_code error;
+    for (u32 index = 0; index < static_cast<u32>(SfxKind::Count) - 1U; ++index) {
+        const auto path = assets_dir_ / "audio" / (std::string(kSfxNames[index]) + ".wav");
+        if (std::filesystem::exists(path, error)) {
+            if (auto clip = dk::load_wav_file(path)) {
+                sfx_[index] = std::move(clip);
+            }
+        }
+    }
+    for (u32 index = 0; index < 4U; ++index) {
+        const auto path = assets_dir_ / "audio" / (std::string(kMusicNames[index]) + ".wav");
+        if (std::filesystem::exists(path, error)) {
+            if (auto clip = dk::load_wav_file(path)) {
+                music_[index] = std::move(clip);
+            }
+        }
+    }
+}
+
+void ShardRunGame::set_audio(dk::AudioEngine* audio) noexcept {
+    audio_ = audio;
+    if (audio_ != nullptr) {
+        audio_->set_master_volume(1.0F);
+    }
+}
+
+void ShardRunGame::play_sfx(SfxKind kind) {
+    if (audio_ == nullptr || post_.mute || post_.sfx_volume <= 0.0F) {
+        return;
+    }
+    const auto index = static_cast<dk::usize>(kind);
+    if (index < sfx_.size() && sfx_[index]) {
+        audio_->play(sfx_[index], post_.sfx_volume);
+    }
+}
+
+void ShardRunGame::play_music(dk::u32 index) {
+    if (audio_ == nullptr) {
+        return;
+    }
+    if (post_.mute || post_.music_volume <= 0.0F) {
+        audio_->stop_music();
+        return;
+    }
+    if (index < music_.size() && music_[index]) {
+        audio_->play_music(music_[index], post_.music_volume);
+    }
+}
+
 void ShardRunGame::on_start() {
     load_assets();
+    load_audio_assets();
     if (auto_start_) {
         start_level(selected_level_, true);
     } else {
         screen_ = initial_screen_;
         settings_return_ = Screen::Title;
         logic_.reset_to_title();
+        play_music(3U);
     }
 }
 
@@ -160,6 +235,7 @@ void ShardRunGame::start_level(dk::u32 index, bool skip_intro) {
         intro_.clear();
     }
     apply_camera_settings();
+    play_music(selected_level_);
 }
 
 void ShardRunGame::go_title() {
@@ -169,12 +245,14 @@ void ShardRunGame::go_title() {
     intro_active_ = false;
     victory_.clear();
     logic_.reset_to_title();
+    play_music(3U);
 }
 
 void ShardRunGame::apply_camera_settings() {
     logic_.rig().set_distance(camera_.distance);
     logic_.rig().set_fov(camera_.fov);
     logic_.rig().set_sensitivity(0.0045F * camera_.sensitivity, 0.0035F * camera_.sensitivity);
+    logic_.rig().set_invert_x(camera_.invert_x);
     logic_.rig().set_invert_y(camera_.invert_y);
     logic_.rig().set_shake_enabled(camera_.shake);
 }
@@ -190,7 +268,7 @@ auto ShardRunGame::build_intro_cutscene(const LevelTheme& theme) const -> dk::Ca
                   start + dk::Vec3{0.0F, 1.2F, 0.0F}, 54.0F});
     cutscene.add({3.0F, logic_.rig().camera().position, logic_.rig().camera().target, camera_.fov});
     return cutscene;
-}
+}  // GCOVR_EXCL_LINE
 
 auto ShardRunGame::build_victory_cutscene() const -> dk::CameraCutscene {
     dk::CameraCutscene cutscene;
@@ -204,7 +282,7 @@ auto ShardRunGame::build_victory_cutscene() const -> dk::CameraCutscene {
     cutscene.add({4.5F, player + dk::Vec3{std::sin(angle + 1.5F) * 9.0F, 5.2F, std::cos(angle + 1.5F) * 9.0F},
                   target, 58.0F});
     return cutscene;
-}
+}  // GCOVR_EXCL_LINE
 
 void ShardRunGame::finish_intro() {
     intro_active_ = false;
@@ -238,13 +316,16 @@ void ShardRunGame::update_pointer(const dk::InputState& input) {
     if (screen_ == Screen::Settings && *hit < kSettingCount) {
         if (input.was_mouse_pressed(dk::MouseButton::Right)) {
             apply_setting_delta(static_cast<SettingId>(*hit), -1, post_, camera_, show_fps_);
+            play_sfx(SfxKind::Click);
         } else if (input.wheel != 0.0F) {
             apply_setting_delta(static_cast<SettingId>(*hit), input.wheel > 0.0F ? 1 : -1, post_, camera_, show_fps_);
+            play_sfx(SfxKind::Click);
         }
     }
 }
 
 void ShardRunGame::activate_menu(dk::usize index) {
+    play_sfx(SfxKind::Click);
     switch (screen_) {
         case Screen::Title:
             if (index == 0U) {
@@ -310,12 +391,13 @@ void ShardRunGame::activate_menu(dk::usize index) {
                 go_title();
             }
             break;
-        case Screen::Playing:
-            break;
+        case Screen::Playing:  // GCOVR_EXCL_LINE
+            break;  // GCOVR_EXCL_LINE
     }
 }
 
 void ShardRunGame::menu_back() {
+    play_sfx(SfxKind::Click);
     switch (screen_) {
         case Screen::Settings:
             screen_ = settings_return_;
@@ -350,15 +432,14 @@ void ShardRunGame::update_menu(const dk::InputState& input, dk::f32 delta_second
     if (input.was_pressed(dk::Key::Down)) {
         menu_index_ = (menu_index_ + 1U) % count;
     }
-    if (menu_index_ >= count) {
-        menu_index_ = count - 1U;
-    }
     if (screen_ == Screen::Settings && menu_index_ < kSettingCount) {
         if (input.was_pressed(dk::Key::Left)) {
             apply_setting_delta(static_cast<SettingId>(menu_index_), -1, post_, camera_, show_fps_);
+            play_sfx(SfxKind::Click);
         }
         if (input.was_pressed(dk::Key::Right)) {
             apply_setting_delta(static_cast<SettingId>(menu_index_), 1, post_, camera_, show_fps_);
+            play_sfx(SfxKind::Click);
         }
     }
     if (input.was_pressed(dk::Key::Enter) || input.was_pressed(dk::Key::Space)) {
@@ -401,6 +482,8 @@ void ShardRunGame::update_playing(const dk::InputState& input, dk::f32 delta_sec
     game_input.player.move = {input.axis(dk::Key::A, dk::Key::D), input.axis(dk::Key::S, dk::Key::W)};
     game_input.player.jump = input.was_pressed(dk::Key::Space);
     game_input.player.sprint = input.is_down(dk::Key::LeftShift);
+    game_input.player.climb = input.is_down(dk::Key::C);
+    game_input.player.dash = input.was_pressed(dk::Key::F);
     if (input.cursor_captured || input.is_mouse_down(dk::MouseButton::Left)) {
         game_input.look.x = input.mouse_delta_x;
         game_input.look.y = -input.mouse_delta_y;
@@ -410,6 +493,26 @@ void ShardRunGame::update_playing(const dk::InputState& input, dk::f32 delta_sec
     game_input.confirm = input.was_pressed(dk::Key::Enter);
 
     logic_.update(delta_seconds, game_input);
+    const dk::u32 events = logic_.consume_events();
+    if ((events & static_cast<dk::u32>(GameEvent::Jump)) != 0U) {
+        play_sfx(SfxKind::Jump);
+    }
+    if ((events & static_cast<dk::u32>(GameEvent::Land)) != 0U) {
+        play_sfx(SfxKind::Land);
+    }
+    if ((events & static_cast<dk::u32>(GameEvent::Collect)) != 0U) {
+        play_sfx(SfxKind::Collect);
+    }
+    if ((events & static_cast<dk::u32>(GameEvent::Restart)) != 0U) {
+        play_sfx(SfxKind::Click);
+    }
+    if ((events & static_cast<dk::u32>(GameEvent::Climb)) != 0U) {
+        play_sfx(SfxKind::Climb);
+    }
+    if ((events & static_cast<dk::u32>(GameEvent::Dash)) != 0U) {
+        play_sfx(SfxKind::Dash);
+        logic_.rig().add_trauma(0.18F);
+    }
 
     if (logic_.phase() == GamePhase::Won) {
         const dk::f32 elapsed = logic_.elapsed();
@@ -420,9 +523,17 @@ void ShardRunGame::update_playing(const dk::InputState& input, dk::f32 delta_sec
         victory_time_ = 0.0F;
         screen_ = Screen::Won;
         menu_index_ = 0;
+        if (audio_ != nullptr) {
+            audio_->stop_music();
+        }
+        play_sfx(SfxKind::Win);
     } else if (logic_.phase() == GamePhase::Lost) {
         screen_ = Screen::Lost;
         menu_index_ = 0;
+        if (audio_ != nullptr) {
+            audio_->stop_music();
+        }
+        play_sfx(SfxKind::Lose);
     }
 }
 
@@ -437,6 +548,23 @@ void ShardRunGame::update(const dk::InputState& input, dk::f32 delta_seconds) {
         fps_frames_ = 0U;
     }
     last_captured_ = input.cursor_captured;
+    if (post_.mute != audio_muted_ || std::abs(post_.music_volume - audio_music_volume_) > 0.001F) {
+        const bool was_audible = !audio_muted_ && audio_music_volume_ > 0.001F;
+        audio_muted_ = post_.mute;
+        audio_music_volume_ = post_.music_volume;
+        if (audio_ != nullptr) {
+            if (audio_muted_ || post_.music_volume <= 0.0F) {
+                audio_->stop_music();
+            } else if (was_audible) {
+                audio_->set_music_volume(post_.music_volume);
+            } else if (screen_ == Screen::Playing || screen_ == Screen::Paused ||
+                       (screen_ == Screen::Settings && settings_return_ == Screen::Paused)) {
+                play_music(selected_level_);
+            } else {
+                play_music(3U);
+            }
+        }
+    }
     if (input.was_pressed(dk::Key::F1)) {
         show_debug_ = !show_debug_;
     }
@@ -451,6 +579,7 @@ void ShardRunGame::update(const dk::InputState& input, dk::f32 delta_seconds) {
     } else {
         update_pointer(input);
         if (screen_ == Screen::Won || screen_ == Screen::Lost) {
+            logic_.update(delta_seconds, GameInput{});
             victory_time_ += delta_seconds;
         }
         update_menu(input, delta_seconds);
@@ -556,6 +685,15 @@ void ShardRunGame::add_shards(dk::Frame& frame) {
         shard_material.tint = theme.accent.with_alpha(0.72F);
         shard_material.emissive = 0.55F;
         shard_material.alpha_blend = true;
+        dk::Transform halo_transform = transform;
+        halo_transform.rotation = billboard_rotation(logic_.rig().yaw(), logic_.rig().pitch());
+        halo_transform.scale = {1.55F, 1.55F, 1.55F};
+        dk::Material halo_material = dk::Material::glow(theme.accent.with_alpha(0.55F));
+        halo_material.tile = dk::TextureTile::Shadow;
+        halo_material.emissive = 0.0F;
+        halo_material.alpha_blend = true;
+        frame.scene.add_instance({sprite_, halo_transform, halo_material});
+
         frame.scene.add_instance({shard_, transform, shard_material});
 
         dk::Transform core_transform = transform;
@@ -586,11 +724,13 @@ void ShardRunGame::add_particles(dk::Frame& frame) {
     for (const dk::Particle& particle : logic_.particles().particles()) {
         const dk::f32 fade = 1.0F - particle.normalized_age();
         dk::Material material = dk::Material::glow(particle.color.with_alpha(fade));
+        material.tile = dk::TextureTile::Shadow;
         material.alpha_blend = true;
         dk::Transform transform{};
         transform.position = particle.position;
+        transform.rotation = billboard_rotation(logic_.rig().yaw(), logic_.rig().pitch());
         transform.scale = {particle.size, particle.size, particle.size};
-        frame.scene.add_instance({box_, transform, material});
+        frame.scene.add_instance({sprite_, transform, material});
     }
 }
 
@@ -653,6 +793,10 @@ void ShardRunGame::build_frame(dk::Frame& frame) {
     info.show_debug = show_debug_;
     info.captured = last_captured_ || screen_ != Screen::Playing;
     info.show_end_panel = screen_ == Screen::Playing;
+    info.player_position = logic_.player().position();
+    info.camera_position = scene.camera.position;
+    info.climbing = logic_.player().climbing();
+    info.dash_cooldown = logic_.player().dash_cooldown();
 
     if (screen_ == Screen::Title) {
         draw_menu(frame.ui, screen_, menu_index_, selected_level_, best_times_, post_, camera_, show_fps_, fps_,

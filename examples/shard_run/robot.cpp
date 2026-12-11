@@ -43,7 +43,8 @@ auto build_robot_pose(const dk::Player& player, dk::f32 time) -> RobotPose {
     const dk::f32 bob = walking ? std::sin(phase * 2.0F) * 0.035F : std::sin(time * 1.8F) * 0.012F;
     const dk::Vec3 root = player.position() + dk::Vec3{0.0F, bob, 0.0F};
     const dk::Quat yaw = dk::from_axis_angle({0.0F, 1.0F, 0.0F}, player.facing_yaw());
-    const dk::Quat lean = dk::from_axis_angle({0.0F, 0.0F, 1.0F}, -player.lean());
+    const dk::f32 pose_lean = player.climbing() ? 0.0F : (player.dashing() ? 0.24F : -player.lean());
+    const dk::Quat lean = dk::from_axis_angle({0.0F, 0.0F, 1.0F}, pose_lean);
     const dk::Quat root_rotation = dk::normalized(yaw * lean);
 
     pose.parts[0] = part_at(root, root_rotation, {0.0F, 0.96F, 0.0F}, {0.74F, 0.80F, 0.44F}, dk::palette::kPlayer);
@@ -63,7 +64,13 @@ auto build_robot_pose(const dk::Player& player, dk::f32 time) -> RobotPose {
 
     dk::f32 leg_swing = 0.0F;
     dk::f32 arm_swing = 0.0F;
-    if (!player.grounded()) {
+    if (player.climbing()) {
+        leg_swing = std::sin(player.climb_progress() * 14.0F) * 0.55F;
+        arm_swing = -1.15F;
+    } else if (player.dashing()) {
+        leg_swing = 0.42F;
+        arm_swing = 0.82F;
+    } else if (!player.grounded()) {
         leg_swing = 0.22F;
         arm_swing = -0.58F;
     } else if (walking) {

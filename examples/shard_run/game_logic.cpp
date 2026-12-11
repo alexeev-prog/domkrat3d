@@ -47,6 +47,7 @@ ShardRunLogic::ShardRunLogic(dk::u64 seed, GameConfig config)
 }
 
 void ShardRunLogic::reset_run_state() {
+    events_ = 0U;
     player_.spawn(layout_.player_start);
     rig_.reset(layout_.player_start, 0.0F);
     particles_.clear();
@@ -101,6 +102,7 @@ void ShardRunLogic::collect_shards() {
         if (horizontal <= kShardCollectRadius && std::abs(offset.y) <= kShardCollectHeight) {
             shard.collected = true;
             ++collected_;
+            events_ |= static_cast<dk::u32>(GameEvent::Collect);
             flash_ = 1.0F;
             rig_.add_trauma(0.35F);
             particles_.spawn_burst(shard.position + dk::Vec3{0.0F, 0.3F, 0.0F}, dk::palette::kShard, 18U);
@@ -110,9 +112,16 @@ void ShardRunLogic::collect_shards() {
 
 void ShardRunLogic::finish(GamePhase phase) {
     phase_ = phase;
+    events_ |= static_cast<dk::u32>(phase == GamePhase::Won ? GameEvent::Win : GameEvent::Lose);
     if (phase == GamePhase::Won && (best_elapsed_ <= 0.0F || elapsed_ < best_elapsed_)) {
         best_elapsed_ = elapsed_;
     }
+}
+
+auto ShardRunLogic::consume_events() noexcept -> dk::u32 {
+    const dk::u32 result = events_;
+    events_ = 0U;
+    return result;
 }
 
 void ShardRunLogic::update(dk::f32 delta_seconds, const GameInput& input) {
@@ -124,6 +133,7 @@ void ShardRunLogic::update(dk::f32 delta_seconds, const GameInput& input) {
 
     if (input.restart) {
         start();
+        events_ |= static_cast<dk::u32>(GameEvent::Restart);
         return;
     }
 
@@ -145,13 +155,25 @@ void ShardRunLogic::update(dk::f32 delta_seconds, const GameInput& input) {
     elapsed_ += delta;
     time_left_ = std::max(0.0F, config_.duration - elapsed_);
 
+    const bool was_grounded = player_.grounded();
     player_.update(delta,
                    input.player,
                    rig_.yaw(),
                    layout_.arena_radius,
                    std::span<const dk::CircleObstacle>(layout_.obstacles.data(), layout_.obstacles.size()));
+    if (input.player.jump && was_grounded) {
+        events_ |= static_cast<dk::u32>(GameEvent::Jump);
+    }
+    const dk::u32 actions = player_.consume_action_flags();
+    if ((actions & dk::kPlayerActionClimb) != 0U) {
+        events_ |= static_cast<dk::u32>(GameEvent::Climb);
+    }
+    if ((actions & dk::kPlayerActionDash) != 0U) {
+        events_ |= static_cast<dk::u32>(GameEvent::Dash);
+    }
     const dk::f32 impact = player_.consume_landing_impact();
     if (impact > 0.0F) {
+        events_ |= static_cast<dk::u32>(GameEvent::Land);
         rig_.add_trauma(std::min(impact * 0.06F, 0.5F));
     }
     rig_.update(delta,

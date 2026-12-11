@@ -4,6 +4,8 @@
 #include <filesystem>
 
 #include "domkrat3d/assets/mesh.hpp"
+#include "domkrat3d/audio/audio.hpp"
+#include "domkrat3d/audio/synth.hpp"
 #include "domkrat3d/assets/texture.hpp"
 #include "domkrat3d/engine/game.hpp"
 #include "domkrat3d/scene/camera_cutscene.hpp"
@@ -29,6 +31,7 @@ class ShardRunGame final : public dk::Game {
     [[nodiscard]] auto texture_overrides() const noexcept -> const dk::TextureOverrides* override;
     [[nodiscard]] auto wants_cursor_capture() const noexcept -> bool override;
     [[nodiscard]] auto wants_quit() const noexcept -> bool override;
+    void set_audio(dk::AudioEngine* audio) noexcept override;
 
     [[nodiscard]] auto logic() noexcept -> ShardRunLogic& {
         return logic_;
@@ -48,9 +51,18 @@ class ShardRunGame final : public dk::Game {
     void set_initial_screen(Screen screen) noexcept {
         initial_screen_ = screen;
     }
+    void set_debug(bool enabled) noexcept {
+        show_debug_ = enabled;
+        if (enabled) {
+            show_fps_ = true;
+        }
+    }
 
   private:
     void load_assets();
+    void load_audio_assets();
+    void play_sfx(dk::SfxKind kind);
+    void play_music(dk::u32 index);
     void start_level(dk::u32 index, bool skip_intro);
     void go_title();
     void update_playing(const dk::InputState& input, dk::f32 delta_seconds);
@@ -86,6 +98,7 @@ class ShardRunGame final : public dk::Game {
     dk::MeshId shard_{dk::kInvalidMesh};
     dk::MeshId shard_core_{dk::kInvalidMesh};
     dk::MeshId shadow_{dk::kInvalidMesh};
+    dk::MeshId sprite_{dk::kInvalidMesh};
     ShardRunLogic logic_;
     Screen screen_{Screen::Title};
     Screen initial_screen_{Screen::Title};
@@ -108,6 +121,11 @@ class ShardRunGame final : public dk::Game {
     dk::f32 intro_time_{0.0F};
     dk::f32 victory_time_{0.0F};
     bool quit_{false};
+    dk::AudioEngine* audio_{nullptr};
+    bool audio_muted_{false};
+    dk::f32 audio_music_volume_{0.45F};
+    std::array<dk::AudioClipPtr, static_cast<dk::usize>(dk::SfxKind::Count)> sfx_{};
+    std::array<dk::AudioClipPtr, 4> music_{};
     dk::f32 virtual_width_{640.0F};
     dk::f32 virtual_height_{360.0F};
 };

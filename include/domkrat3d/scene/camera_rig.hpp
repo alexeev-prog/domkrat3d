@@ -24,6 +24,7 @@ struct CameraRigConfig {
     f32 min_height{0.65F};
     f32 shake_translation{0.35F};
     f32 shake_rotation{0.06F};
+    bool invert_x{false};
     bool invert_y{false};
     bool shake_enabled{true};
 };
@@ -44,6 +45,7 @@ class CameraRig {
     void set_distance(f32 distance) noexcept;
     void set_fov(f32 fov) noexcept;
     void set_sensitivity(f32 yaw_sensitivity, f32 pitch_sensitivity) noexcept;
+    void set_invert_x(bool invert) noexcept;
     void set_invert_y(bool invert) noexcept;
     void set_shake_enabled(bool enabled) noexcept;
 

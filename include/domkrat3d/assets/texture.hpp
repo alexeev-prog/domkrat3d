@@ -22,7 +22,7 @@ struct TextureData {
 
 enum class TextureTile : u8 { Checker = 0, Grass = 1, Stone = 2, Sand = 3, Shadow = 4, Solid = 5 };
 
-inline constexpr u32 kAtlasTileSize = 64;
+inline constexpr u32 kAtlasTileSize = 128;
 inline constexpr u32 kAtlasColumns = 2;
 inline constexpr u32 kAtlasRows = 3;
 inline constexpr u32 kAtlasWidth = kAtlasTileSize * kAtlasColumns;

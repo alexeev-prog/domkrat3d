@@ -17,6 +17,10 @@ struct HudInfo {
     bool show_fps{false};
     bool show_debug{false};
     bool captured{true};
+    dk::Vec3 player_position{};
+    dk::Vec3 camera_position{};
+    bool climbing{false};
+    dk::f32 dash_cooldown{0.0F};
     bool show_end_panel{true};
 };
 

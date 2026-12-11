@@ -16,6 +16,7 @@ struct CliOptions {
     bool stats{false};
     bool menu{false};
     bool settings{false};
+    bool debug{false};
     u32 fps{0};
     u32 level{0};
     u32 frames{1};

@@ -65,6 +65,7 @@ struct PostPush {
     Vec4 params3;
     Vec4 params4;
     Vec4 params5;
+    Vec4 params6;
 };
 
 struct BufferResource {
@@ -1575,6 +1576,7 @@ void VulkanRenderer::Impl::record_output(VkCommandBuffer command, const Frame& f
                         frame.post.fxaa,
                         0.0F,
                         0.0F};
+    push.params6 = Vec4{frame.post.tint_r, frame.post.tint_g, frame.post.tint_b, 1.0F};
     vkCmdPushConstants(command, post_pipeline_layout_, VK_SHADER_STAGE_FRAGMENT_BIT, 0U, sizeof(PostPush), &push);
     vkCmdDraw(command, 3U, 1U, 0U, 0U);
     vkCmdEndRenderPass(command);

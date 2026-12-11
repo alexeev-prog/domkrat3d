@@ -103,7 +103,7 @@ DK_TEST_CASE(assets_polyhedra_and_props) {
 
     const MeshData rock = make_rock(1.2F, 7U, palette::kStone);
     require_valid_mesh(rock);
-    DK_REQUIRE_EQ(rock.triangle_count(), 20U);
+    DK_REQUIRE_EQ(rock.triangle_count(), 80U);
     DK_REQUIRE(rock.bounds.min.y > -1.0e-4F);
 
     const MeshData tree = make_tree(1.5F, 99U, palette::kStoneDark, palette::kGrassDark);
@@ -122,6 +122,16 @@ DK_TEST_CASE(assets_polyhedra_and_props) {
     const MeshData same_b = make_rock(1.0F, 4U, palette::kStone);
     DK_REQUIRE_EQ(same_a.vertices.size(), same_b.vertices.size());
     DK_REQUIRE_EQ(same_a.vertices.front().position, same_b.vertices.front().position);
+
+    const MeshData gem = make_gem(0.32F, 3U, palette::kShard);
+    require_valid_mesh(gem);
+    DK_REQUIRE_EQ(gem.triangle_count(), 16U);
+    DK_REQUIRE(gem.bounds.max.y > 0.35F);
+    DK_REQUIRE(gem.bounds.min.y < -0.3F);
+
+    const MeshData gem_alpha = make_gem(0.5F, 9U, Rgba{1.0F, 0.0F, 0.0F, 0.0F});
+    require_valid_mesh(gem_alpha);
+    DK_REQUIRE_EQ(gem_alpha.triangle_count(), 16U);
 }
 
 DK_TEST_CASE(assets_island) {
@@ -197,11 +207,15 @@ DK_TEST_CASE(assets_library) {
     DK_REQUIRE_EQ(*library.find("box"), box);
     DK_REQUIRE(!library.find("missing").has_value());
     DK_REQUIRE_EQ(library.name(box), std::string("box"));
-    DK_REQUIRE_EQ(library.at(rock).triangle_count(), 20U);
+    DK_REQUIRE_EQ(library.at(rock).triangle_count(), 80U);
     DK_REQUIRE_EQ(library.entries().size(), 2U);
     DK_REQUIRE_THROWS(library.at(99U), std::out_of_range);
     DK_REQUIRE_THROWS(library.name(99U), std::out_of_range);
 
+    const MeshData sprite = make_sprite_quad();
+    require_valid_mesh(sprite);
+    DK_REQUIRE_EQ(sprite.triangle_count(), 2U);
+    DK_REQUIRE_NEAR(sprite.bounds.extents().x, 0.5, 1.0e-5);
     const MeshLibrary standard = make_standard_library();
     for (const char* name : {"box", "plane", "disc", "cylinder", "cone", "octahedron", "rock", "tree", "arch",
                              "island", "shadow"}) {
@@ -228,7 +242,7 @@ DK_TEST_CASE(assets_texture_atlas) {
     const u32 shadow_tile = static_cast<u32>(TextureTile::Shadow);
     const u32 shadow_x = (shadow_tile % kAtlasColumns) * kAtlasTileSize;
     const u32 shadow_y = (shadow_tile / kAtlasColumns) * kAtlasTileSize;
-    const Rgba shadow_center = first.sample_rgba(shadow_x + 32U, shadow_y + 32U);
+    const Rgba shadow_center = first.sample_rgba(shadow_x + (kAtlasTileSize / 2U), shadow_y + (kAtlasTileSize / 2U));
     const Rgba shadow_corner = first.sample_rgba(shadow_x + 1U, shadow_y + 1U);
     DK_REQUIRE(shadow_center.a > 0.9F);
     DK_REQUIRE(shadow_corner.a < 0.2F);

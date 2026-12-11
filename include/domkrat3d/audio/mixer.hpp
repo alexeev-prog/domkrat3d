@@ -12,6 +12,10 @@ class AudioMixer {
 
     void play(AudioClipPtr clip, f32 volume = 1.0F, f32 pitch = 1.0F);
     void play_music(AudioClipPtr clip, f32 volume = 1.0F);
+    void set_music_volume(f32 volume) noexcept;
+    [[nodiscard]] auto music_volume() const noexcept -> f32 {
+        return music_voice_ != nullptr ? music_voice_->volume : 0.0F;
+    }
     void stop_music();
     void stop_all();
 
@@ -27,7 +31,7 @@ class AudioMixer {
     struct Voice {
         AudioClipPtr clip{};
         f64 position{0.0};
-        f64 step{1.0};
+        f32 pitch{1.0F};
         f32 volume{0.0F};
         bool active{false};
         bool music{false};

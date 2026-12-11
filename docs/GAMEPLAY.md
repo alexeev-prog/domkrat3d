@@ -39,8 +39,9 @@ compass and the distance readout point at the nearest remaining shard.
 - **Title** — start, level select, settings, quit.
 - **LevelSelect** — three levels and back.
 - **Settings** — style preset, render scale, FXAA, sharpening, bloom, vignette,
-  grain, scanlines, chromatic aberration, letterbox, tone mapping, camera
-  distance, camera FOV, mouse sensitivity, invert Y, camera shake, show FPS.
+  grain, scanlines, dither, colour levels, chromatic aberration, letterbox,
+  tone mapping, texture filtering, camera distance/FOV, mouse sensitivity,
+  invert X/Y, camera shake, show FPS, music/SFX volume and mute.
 - **Playing** — gameplay, HUD and compass.
 - **Paused** — resume, settings, restart, quit to title.
 - **Won / Lost** — next level, retry, level select, title (or retry, levels,
@@ -60,6 +61,23 @@ smoothstep blend. The example uses it for:
 
 The intro can be skipped with Enter, Space or a click. Gameplay input is not
 processed until the intro finishes. Victory input is limited to the menu.
+
+## Actions and animation
+
+`C` attaches the player to a nearby climbable pillar or rock; `C` again
+ascends, release or `Space` drops/jumps off, and reaching the top mantles onto
+the obstacle. `Move`/`Space` on top work normally and walking off falls to the
+island. `F` performs a short dash with a cooldown. The robot pose blends idle,
+walk, sprint, jump, climb and dash poses. Streams emit `Jump`, `Land`,
+`Collect`, `Win`, `Lose`, `Climb` and `Dash` events for audio.
+
+## Audio
+
+The portable audio core owns a 32-voice mixer, a deterministic chiptune
+synthesiser and a PCM WAV loader. The runtime uses ALSA when available and a
+null backend otherwise. The game generates a track per level plus a menu track;
+files in `assets/audio/` replace the generated SFX/music. Music and SFX volumes
+and mute are live settings.
 
 ## Camera
 
@@ -94,6 +112,7 @@ sampler; PS2 presets keep nearest filtering.
 ## HUD
 
 The HUD draws the level name, shard count, timer, pips, compass, nearest-shard
-distance, hint bar and optional FPS/debug statistics. All layout values are
-scaled by `virtual_height / 360`, so the same screen works at 360p, 720p, 1080p
-and 4K.
+distance, hint bar and optional FPS/debug statistics. Layout values scale with
+`virtual_height / 480` (clamped to 1x–4x), so the same screen works at 360p,
+720p, 1080p and 4K. At 240p the HUD switches to a compact hint and hides the
+compass, while the settings screen uses two columns instead of three.

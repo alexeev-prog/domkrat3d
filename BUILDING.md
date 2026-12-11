@@ -10,7 +10,7 @@
 - GLFW 3.3+.
 - Python 3.8+.
 - `glslc` or `glslangValidator` (shader compilation).
-- Optional: Doxygen, Graphviz, `gcovr`.
+- Optional: ALSA development headers for sound, Doxygen, Graphviz, `gcovr`.
 
 Windows and macOS are not supported build targets for 0.2.0. The portable core
 should compile there, but the window and Vulkan setup are Linux-tested.

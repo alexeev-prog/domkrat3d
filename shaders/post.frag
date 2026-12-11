@@ -12,6 +12,7 @@ layout(push_constant) uniform Push {
     vec4 params3;
     vec4 params4;
     vec4 params5;
+    vec4 params6;
 } pc;
 
 float hash12(vec2 value) {
@@ -92,6 +93,7 @@ void main() {
     float luma = dot(color, vec3(0.299, 0.587, 0.114));
     color = mix(vec3(luma), color, clamp(pc.params4.x, 0.0, 2.0));
     color = (color - 0.5) * clamp(pc.params4.y, 0.5, 2.0) + 0.5;
+    color *= max(pc.params6.rgb, vec3(0.0));
 
     color = mix(color, vec3(1.0), clamp(pc.params1.w, 0.0, 1.0));
     color = mix(color, vec3(0.0), clamp(pc.params2.y, 0.0, 1.0));

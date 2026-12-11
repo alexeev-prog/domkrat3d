@@ -5,6 +5,7 @@ add_executable(
     source/test_geometry.cpp
     source/test_core.cpp
     source/test_assets.cpp
+    source/test_audio.cpp
     source/test_scene.cpp
     source/test_game.cpp
 )

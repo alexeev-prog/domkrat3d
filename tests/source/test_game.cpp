@@ -47,6 +47,7 @@ DK_TEST_CASE(game_cli_defaults_and_help) {
     DK_REQUIRE(parse({"--help"}).options.help);
     DK_REQUIRE(parse({"-h"}).options.help);
     DK_REQUIRE(cli_usage().find("--headless") != std::string::npos);
+    DK_REQUIRE(cli_usage().find("gameboy") != std::string::npos);
 }
 
 DK_TEST_CASE(game_cli_options) {
@@ -104,6 +105,7 @@ DK_TEST_CASE(game_cli_errors) {
     DK_REQUIRE(!parse({"--stats=1"}).ok);
     DK_REQUIRE(!parse({"--menu=1"}).ok);
     DK_REQUIRE(!parse({"--settings=1"}).ok);
+    DK_REQUIRE(!parse({"--debug=1"}).ok);
     DK_REQUIRE(!parse({"--fps", "x"}).ok);
     DK_REQUIRE(!parse({"--fps"}).ok);
     DK_REQUIRE(!parse({"--level", "3"}).ok);
@@ -111,8 +113,9 @@ DK_TEST_CASE(game_cli_errors) {
     DK_REQUIRE(!parse({"--assets"}).ok);
     DK_REQUIRE(!parse({"--assets="}).ok);
 
-    const CliParseResult extended = parse({"--no-vsync", "--stats", "--menu", "--settings", "--fps", "60",
+    const CliParseResult extended = parse({"--no-vsync", "--stats", "--menu", "--settings", "--debug", "--fps", "60",
                                            "--level", "2", "--assets", "data"});
+    DK_REQUIRE(extended.options.debug);
     DK_REQUIRE(extended.ok);
     DK_REQUIRE(!extended.options.vsync);
     DK_REQUIRE(extended.options.stats);
@@ -317,6 +320,76 @@ DK_TEST_CASE(game_player_boundaries_and_obstacles) {
     DK_REQUIRE(invalid.config().walk_speed > 0.0F);
 }
 
+DK_TEST_CASE(game_player_climb_and_dash) {
+    Player climber;
+    climber.spawn({0.72F, 0.0F, 0.0F});
+    const CircleObstacle pillar{{0.0F, 0.0F}, 0.5F, 2.0F, true};
+    const std::array<CircleObstacle, 1> obstacles{pillar};
+    PlayerInput climb{};
+    climb.climb = true;
+    climber.update(1.0F / 60.0F, climb, 0.0F, 20.0F, obstacles);
+    DK_REQUIRE(climber.climbing());
+    DK_REQUIRE((climber.consume_action_flags() & kPlayerActionClimb) != 0U);
+    for (int index = 0; index < 200 && climber.climbing(); ++index) {
+        climber.update(1.0F / 60.0F, climb, 0.0F, 20.0F, obstacles);
+    }
+    DK_REQUIRE(!climber.climbing());
+    DK_REQUIRE(climber.grounded());
+    DK_REQUIRE_NEAR(climber.position().y, 2.0, 1.0e-4);
+    DK_REQUIRE(climber.climb_progress() >= 0.99F);
+
+    climb.climb = false;
+    climb.move = {1.0F, 0.0F};
+    for (int index = 0; index < 180; ++index) {
+        climber.update(1.0F / 60.0F, climb, 0.0F, 20.0F, obstacles);
+    }
+    DK_REQUIRE_NEAR(climber.position().y, 0.0, 1.0e-4);
+
+    Player dasher;
+    dasher.spawn({0.0F, 0.0F, 0.0F});
+    PlayerInput dash{};
+    dash.dash = true;
+    dasher.update(1.0F / 60.0F, dash, 0.0F, 20.0F, {});
+    DK_REQUIRE(dasher.dashing());
+    DK_REQUIRE((dasher.consume_action_flags() & kPlayerActionDash) != 0U);
+    DK_REQUIRE(dasher.horizontal_speed() > dasher.config().walk_speed);
+    for (int index = 0; index < 30; ++index) {
+        dasher.update(1.0F / 60.0F, {}, 0.0F, 20.0F, {});
+    }
+    DK_REQUIRE(!dasher.dashing());
+    DK_REQUIRE(dasher.dash_cooldown() > 0.0F);
+
+    PlayerInput climb_again{};
+    climb_again.climb = true;
+
+    Player monk;
+    monk.spawn({0.0F, 0.0F, 0.0F});
+    const CircleObstacle rock{{0.0F, 0.0F}, 0.5F, 0.6F, false};
+    monk.update(1.0F / 60.0F, climb_again, 0.0F, 20.0F, std::span<const CircleObstacle>(&rock, 1U));
+    DK_REQUIRE(!monk.climbing());
+
+    Player far;
+    far.spawn({6.0F, 0.0F, 0.0F});
+    far.update(1.0F / 60.0F, climb_again, 0.0F, 20.0F, obstacles);
+    DK_REQUIRE(!far.climbing());
+    Player jumper;
+    jumper.spawn({0.72F, 0.0F, 0.0F});
+    jumper.update(1.0F / 60.0F, climb_again, 0.0F, 20.0F, obstacles);
+    DK_REQUIRE(jumper.climbing());
+    PlayerInput jump_off{};
+    jump_off.jump = true;
+    jumper.update(1.0F / 60.0F, jump_off, 0.0F, 20.0F, obstacles);
+    DK_REQUIRE(!jumper.climbing());
+    DK_REQUIRE(jumper.velocity().y > 0.0F);
+
+    Player release;
+    release.spawn({0.72F, 0.0F, 0.0F});
+    release.update(1.0F / 60.0F, climb_again, 0.0F, 20.0F, obstacles);
+    DK_REQUIRE(release.climbing());
+    release.update(1.0F / 60.0F, {}, 0.0F, 20.0F, obstacles);
+    DK_REQUIRE(!release.climbing());
+}
+
 DK_TEST_CASE(game_player_jump_buffer) {
     Player player;
     player.spawn({0.0F, 0.0F, 0.0F});
@@ -381,6 +454,12 @@ DK_TEST_CASE(game_post_fx) {
     DK_REQUIRE_EQ(std::string(to_string(Ps2Preset::ModernQhd)), std::string("modern-qhd"));
     DK_REQUIRE_EQ(std::string(to_string(Ps2Preset::ModernUhd)), std::string("modern-uhd"));
     DK_REQUIRE_EQ(std::string(to_string(Ps2Preset::Cinematic)), std::string("cinematic"));
+    DK_REQUIRE_EQ(std::string(to_string(Ps2Preset::Ps1)), std::string("ps1"));
+    DK_REQUIRE_EQ(std::string(to_string(Ps2Preset::N64)), std::string("n64"));
+    DK_REQUIRE_EQ(std::string(to_string(Ps2Preset::Dreamcast)), std::string("dreamcast"));
+    DK_REQUIRE_EQ(std::string(to_string(Ps2Preset::Crt)), std::string("crt"));
+    DK_REQUIRE_EQ(std::string(to_string(Ps2Preset::Vhs)), std::string("vhs"));
+    DK_REQUIRE_EQ(std::string(to_string(Ps2Preset::GameBoy)), std::string("gameboy"));
     DK_REQUIRE_EQ(std::string(to_string(static_cast<Ps2Preset>(99))), std::string("ps2-wide"));
     DK_REQUIRE(parse_preset("ps2-classic") == Ps2Preset::Ps2Classic);
     DK_REQUIRE(parse_preset("clean-lowpoly") == Ps2Preset::CleanLowPoly);
@@ -391,10 +470,19 @@ DK_TEST_CASE(game_post_fx) {
     DK_REQUIRE(parse_preset("qhd") == Ps2Preset::ModernQhd);
     DK_REQUIRE(parse_preset("4k") == Ps2Preset::ModernUhd);
     DK_REQUIRE(parse_preset("film") == Ps2Preset::Cinematic);
+    DK_REQUIRE(parse_preset("ps1") == Ps2Preset::Ps1);
+    DK_REQUIRE(parse_preset("playstation") == Ps2Preset::Ps1);
+    DK_REQUIRE(parse_preset("n64") == Ps2Preset::N64);
+    DK_REQUIRE(parse_preset("dreamcast") == Ps2Preset::Dreamcast);
+    DK_REQUIRE(parse_preset("crt") == Ps2Preset::Crt);
+    DK_REQUIRE(parse_preset("vhs") == Ps2Preset::Vhs);
+    DK_REQUIRE(parse_preset("gameboy") == Ps2Preset::GameBoy);
     DK_REQUIRE(parse_preset("unknown") == Ps2Preset::Ps2Wide);
     DK_REQUIRE_EQ(preset_index(Ps2Preset::ModernUhd), 6U);
     DK_REQUIRE(preset_at(7U) == Ps2Preset::Cinematic);
+    DK_REQUIRE(preset_at(13U) == Ps2Preset::GameBoy);
     DK_REQUIRE(preset_at(99U) == Ps2Preset::Ps2Wide);
+    DK_REQUIRE_EQ(kStylePresetCount, 14U);
 
     const PostFxSettings classic = PostFxSettings::preset(Ps2Preset::Ps2Classic);
     const PostFxSettings wide = PostFxSettings::preset(Ps2Preset::Ps2Wide);
@@ -404,6 +492,12 @@ DK_TEST_CASE(game_post_fx) {
     const PostFxSettings qhd = PostFxSettings::preset(Ps2Preset::ModernQhd);
     const PostFxSettings uhd = PostFxSettings::preset(Ps2Preset::ModernUhd);
     const PostFxSettings cinematic = PostFxSettings::preset(Ps2Preset::Cinematic);
+    const PostFxSettings ps1 = PostFxSettings::preset(Ps2Preset::Ps1);
+    const PostFxSettings n64 = PostFxSettings::preset(Ps2Preset::N64);
+    const PostFxSettings dreamcast = PostFxSettings::preset(Ps2Preset::Dreamcast);
+    const PostFxSettings crt = PostFxSettings::preset(Ps2Preset::Crt);
+    const PostFxSettings vhs = PostFxSettings::preset(Ps2Preset::Vhs);
+    const PostFxSettings gameboy = PostFxSettings::preset(Ps2Preset::GameBoy);
     DK_REQUIRE_EQ(classic.virtual_height, 448U);
     DK_REQUIRE_EQ(wide.virtual_height, 360U);
     DK_REQUIRE_EQ(clean.virtual_height, 540U);
@@ -412,6 +506,22 @@ DK_TEST_CASE(game_post_fx) {
     DK_REQUIRE_EQ(qhd.virtual_height, 1440U);
     DK_REQUIRE_EQ(uhd.virtual_height, 2160U);
     DK_REQUIRE_EQ(cinematic.virtual_height, 1080U);
+    DK_REQUIRE_EQ(ps1.virtual_height, 240U);
+    DK_REQUIRE_EQ(n64.virtual_height, 360U);
+    DK_REQUIRE_EQ(dreamcast.virtual_height, 480U);
+    DK_REQUIRE_EQ(crt.virtual_height, 720U);
+    DK_REQUIRE_EQ(vhs.virtual_height, 360U);
+    DK_REQUIRE_EQ(gameboy.virtual_height, 240U);
+    DK_REQUIRE_EQ(ps1.color_levels, 16U);
+    DK_REQUIRE_EQ(gameboy.color_levels, 16U);
+    DK_REQUIRE(!gameboy.dither);
+    DK_REQUIRE_NEAR(gameboy.tint_g, 0.85, 1.0e-5);
+    DK_REQUIRE(ps1.validate());
+    DK_REQUIRE(n64.validate());
+    DK_REQUIRE(dreamcast.validate());
+    DK_REQUIRE(crt.validate());
+    DK_REQUIRE(vhs.validate());
+    DK_REQUIRE(gameboy.validate());
     DK_REQUIRE_EQ(clean.snap_strength, 0.0F);
     DK_REQUIRE(!clean.dither);
     DK_REQUIRE(!fhd.dither);
@@ -426,8 +536,23 @@ DK_TEST_CASE(game_post_fx) {
     DK_REQUIRE(qhd.validate());
     DK_REQUIRE(uhd.validate());
     DK_REQUIRE(cinematic.validate());
+    DK_REQUIRE(ps1.style == Ps2Preset::Ps1);
+    DK_REQUIRE(n64.style == Ps2Preset::N64);
+    DK_REQUIRE(dreamcast.style == Ps2Preset::Dreamcast);
+    DK_REQUIRE(crt.style == Ps2Preset::Crt);
+    DK_REQUIRE(vhs.style == Ps2Preset::Vhs);
+    DK_REQUIRE(gameboy.style == Ps2Preset::GameBoy);
 
     PostFxSettings bad = wide;
+    bad.tint_r = -1.0F;
+    DK_REQUIRE(!bad.validate());
+    bad = wide;
+    bad.music_volume = 2.0F;
+    DK_REQUIRE(!bad.validate());
+    bad = wide;
+    bad.sfx_volume = -1.0F;
+    DK_REQUIRE(!bad.validate());
+    bad = wide;
     bad.virtual_height = 100U;
     DK_REQUIRE(!bad.validate());
     bad = wide;

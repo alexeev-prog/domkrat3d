@@ -5,6 +5,7 @@
 #include <thread>
 
 #include "domkrat3d/engine/application.hpp"
+#include "domkrat3d/platform/audio.hpp"
 #include "domkrat3d/render/screenshot.hpp"
 #include "domkrat3d/render/vulkan_renderer.hpp"
 
@@ -26,6 +27,9 @@ auto Application::run_windowed(Game& game) -> int {
     std::unique_ptr<VulkanRenderer> renderer;
     try {
         window = create_glfw_window(config_.window, logger_);
+        auto audio = create_audio_engine(config_.headless);
+        game.set_audio(audio.get());
+        audio->start();
         game.on_start();
         renderer = std::make_unique<VulkanRenderer>(window->native_handle(), logger_);
         const f32 initial_aspect =
@@ -112,6 +116,7 @@ auto Application::run_windowed(Game& game) -> int {
         }
 
         renderer->shutdown();
+        audio->stop();
         return 0;
     } catch (const std::exception& error) {
         logger_.error("windowed run failed: ", error.what());
@@ -124,6 +129,9 @@ auto Application::run_windowed(Game& game) -> int {
 
 auto Application::run_headless(Game& game) -> int {
     try {
+        auto audio = create_audio_engine(true);
+        game.set_audio(audio.get());
+        audio->start();
         game.on_start();
         VulkanRenderer renderer(nullptr, logger_);
         const u32 width = std::max(config_.window.width, 1U);
@@ -178,6 +186,7 @@ auto Application::run_headless(Game& game) -> int {
         }
 
         renderer.shutdown();
+        audio->stop();
         return 0;
     } catch (const std::exception& error) {
         logger_.error("headless run failed: ", error.what());

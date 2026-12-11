@@ -33,15 +33,17 @@ coverage of error paths and short-circuit expressions is useful, but forcing
 
 | Metric | Value |
 | --- | --- |
-| Test cases | 73 |
-| Line coverage | 99.7% (3243/3252) |
-| Function coverage | 100.0% (302/302) |
-| Branch coverage | 72.9% (2199/3018) |
-| Gate | lines 99.5%, functions 100%, branches 70% |
+| Test cases | 82 |
+| Line coverage | 100.0% (4043/4043) |
+| Function coverage | 100.0% (350/350) |
+| Branch coverage | 73.1% (2776/3795) |
+| Gate | lines 100%, functions 100%, branches 70% |
 
-The remaining uncovered lines are defensive closing branches, compiler
-line-mapping artefacts around `std::clamp`, and the unreachable `Playing` arm
-of the menu activation switch. Every compiled function is covered.
+A handful of source lines are marked `GCOVR_EXCL_LINE`: function-closing
+braces reported as separate lines by the compiler, defensive branches that
+cannot be reached with the fixed voice table (for example a null mixer voice),
+and the unreachable `Playing` arm of the menu activation switch. They are
+listed inline and excluded explicitly rather than hidden by a lower threshold.
 
 Run the tests and the gate:
 

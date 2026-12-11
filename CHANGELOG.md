@@ -15,10 +15,10 @@ and the project follows [Semantic Versioning](https://semver.org/).
 - Three levels with distinct palettes, layouts, fog and sky: Dusk Isle, Frost
   Reef and Ember Caldera.
 - Title, level select, pause and settings screens with keyboard and mouse
-  navigation; 17 live settings rows.
+  navigation; 24 live settings rows.
 - Intro and victory camera cutscenes.
 - Mouse look with cursor capture, wheel zoom, adjustable camera distance, FOV,
-  sensitivity, invert-Y and shake.
+  sensitivity, invert-X/invert-Y and shake.
 - Compass HUD, nearest-shard distance, level name, FPS and debug statistics.
 - Runtime loading of Wavefront OBJ models and P3/P6 PPM textures from
   `--assets`; sample shard model and stone texture.
@@ -26,20 +26,35 @@ and the project follows [Semantic Versioning](https://semver.org/).
   `--assets` CLI options.
 - Shard pickup assist: 1.9 m horizontal / 2.6 m vertical radius, layout nudging
   so shards cannot end up inside props, and regression tests across seeds.
+- Procedural chiptune music and SFX, a 32-voice mixer, PCM WAV loading and an
+  optional ALSA backend; per-level and menu tracks.
+- Music/SFX volume and mute settings; music volume changes without restarting
+  the track, and unmuting resumes the current screen track.
+- `C` climbing on pillars/rocks with top support and mantling; `F` dash with
+  cooldown; idle/walk/jump/climb/dash robot poses.
+- Billboard particle and shard-halo sprites, rim lighting and cloud bands.
+- Per-channel tints, dither/colour-level controls and retro presets `ps1`,
+  `n64`, `dreamcast`, `crt`, `vhs`, `gameboy`.
+- `--debug` flag, expanded F1 overlay with player/camera/dash/climb state.
 
 ### Changed
 
 - The default `ShardRunGame` no longer quits on Escape; Escape pauses or
   releases the mouse, and the menu provides Quit.
-- HUD and menu layout scale with virtual resolution instead of assuming 640x360.
+- HUD and menu layout scale with virtual resolution instead of assuming 640x360;
+  the 240p retro presets use a compact settings grid and a reduced HUD.
 - Renderer statistics now include CPU cull time and draw calls.
-- The coverage gate is 99.5% lines / 100% functions / 70% branches; all
-  compiled functions are covered.
+- The coverage gate is 100% lines / 100% functions / 70% branches; unreachable
+  lines are explicitly excluded inline. The suite now has 82 tests.
 
 ### Fixed
 
 - The last shards in a run could not be collected when they spawned close to
   props; pickup radius, vertical tolerance and layout validation were fixed.
+- Compact 240p menus no longer overflow their panel or drop glyph columns, and
+  the compass is hidden on very low HUD resolutions to keep the view clear.
+- The GameBoy preset preserves readable UI text by using 16 colour levels
+  instead of four while keeping the green tint and low resolution.
 
 ## [0.1.0] - 2026-06-01
 

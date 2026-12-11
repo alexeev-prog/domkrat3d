@@ -13,6 +13,18 @@ namespace shard_run {
 
 enum class GamePhase : dk::u8 { Title = 0, Playing, Won, Lost };
 
+enum class GameEvent : dk::u32 {
+    None = 0,
+    Jump = 1U << 0U,
+    Land = 1U << 1U,
+    Collect = 1U << 2U,
+    Win = 1U << 3U,
+    Lose = 1U << 4U,
+    Climb = 1U << 5U,
+    Dash = 1U << 6U,
+    Restart = 1U << 7U
+};
+
 [[nodiscard]] auto to_string(GamePhase phase) noexcept -> const char*;
 
 struct GameConfig {
@@ -95,6 +107,7 @@ class ShardRunLogic {
         return seed_;
     }
     [[nodiscard]] auto title_camera() const -> dk::Camera;
+    [[nodiscard]] auto consume_events() noexcept -> dk::u32;
 
   private:
     void reset_run_state();
@@ -116,6 +129,7 @@ class ShardRunLogic {
     dk::f32 title_time_{0.0F};
     dk::f32 best_elapsed_{0.0F};
     dk::u32 collected_{0};
+    dk::u32 events_{0};
 };
 
 }  // namespace shard_run

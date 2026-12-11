@@ -119,6 +119,11 @@ auto parse_cli(std::span<const std::string_view> arguments) -> CliParseResult {
                 return fail(result, "--settings does not take a value");
             }
             result.options.settings = true;
+        } else if (piece.key == "--debug") {
+            if (piece.has_inline_value) {
+                return fail(result, "--debug does not take a value");
+            }
+            result.options.debug = true;
         } else if (piece.key == "--fps") {
             std::string_view value;
             if (!take_value(value) || !parse_u32(value, result.options.fps)) {
@@ -196,7 +201,8 @@ auto cli_usage() -> std::string {
            "  --height N             window/output height (default 720)\n"
            "  --seed N               world seed (default 0x5EED5EED)\n"
            "  --preset NAME          ps2-classic, ps2-wide (default), ps2-hd, clean-lowpoly,\n"
-           "                         modern-fhd, modern-qhd, modern-uhd, cinematic\n"
+           "                         modern-fhd, modern-qhd, modern-uhd, cinematic, ps1, n64,\n"
+           "                         dreamcast, crt, vhs, gameboy\n"
            "  --assets DIR           model and texture directory (default: assets)\n"
            "  --no-vsync             disable vertical sync\n"
            "  --fps N                cap the frame rate (0 = uncapped)\n"
@@ -204,6 +210,7 @@ auto cli_usage() -> std::string {
            "  --stats                log frame statistics periodically\n"
            "  --menu                 start on the title/menu screen (headless capture)\n"
            "  --settings             start on the settings screen (headless capture)\n"
+           "  --debug                show the frame/debug overlay and periodic stats\n"
            "  --validation           enable Vulkan validation layers when available\n"
            "  --help, -h             show this help\n";
 }

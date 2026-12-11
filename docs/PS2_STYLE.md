@@ -120,7 +120,9 @@ blends.
 | Exposure | 1.10 | 1.14 | 1.04 |
 | Dither | on | on | off |
 
-`modern-fhd`, `modern-qhd` and `modern-uhd` keep the low-poly geometry but
+Retro presets `ps1`, `n64`, `dreamcast`, `crt`, `vhs` and `gameboy` vary the
+virtual resolution, colour levels, tint and CRT artefacts. `modern-fhd`,
+`modern-qhd` and `modern-uhd` keep the low-poly geometry but
 render at native resolution with linear texture sampling, FXAA, sharpening and
 colour grading. `cinematic` adds letterboxing, grain and ACES tone mapping.
 These presets are the intended way to run the game on a modern display; the

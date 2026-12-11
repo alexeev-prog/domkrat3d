@@ -40,6 +40,10 @@ void main() {
     float sunGlow = pow(max(dot(direction, sunDirection), 0.0), 14.0);
     color += ubo.sunColor.rgb * (sunDisc * 1.6 + sunGlow * 0.10);
 
+    float cloud_band = sin((height * 34.0) + (sin(direction.x * 5.0 + ubo.misc.y * 0.02) * 2.2)) * 0.5 + 0.5;
+    float clouds = smoothstep(0.72, 0.96, cloud_band) * smoothstep(0.02, 0.42, height);
+    color = mix(color, horizon * 1.12 + vec3(0.02, 0.01, 0.0), clouds * 0.18);
+
     color += horizon * (exp(-abs(height) * 18.0) * 0.045);
 
     vec3 star_cell = floor(direction * 180.0);

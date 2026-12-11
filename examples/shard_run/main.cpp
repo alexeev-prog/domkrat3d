@@ -43,7 +43,7 @@ auto main(int argc, char** argv) -> int {
     config.screenshot_path = parsed.options.screenshot_path;
     config.vsync = parsed.options.vsync;
     config.target_fps = parsed.options.fps;
-    config.stats = parsed.options.stats;
+    config.stats = parsed.options.stats || parsed.options.debug;
     config.post = post;
 
     dk::ConsoleSink console;
@@ -55,6 +55,7 @@ auto main(int argc, char** argv) -> int {
     const bool auto_start = parsed.options.headless && !parsed.options.menu;
     shard_run::ShardRunGame game(parsed.options.seed, post, auto_start, parsed.options.assets);
     game.set_initial_level(parsed.options.level);
+    game.set_debug(parsed.options.debug);
     if (parsed.options.settings) {
         game.set_initial_screen(shard_run::Screen::Settings);
     }

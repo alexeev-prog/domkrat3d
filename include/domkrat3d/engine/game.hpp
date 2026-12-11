@@ -1,6 +1,7 @@
 #pragma once
 
 #include "domkrat3d/assets/mesh.hpp"
+#include "domkrat3d/audio/audio.hpp"
 #include "domkrat3d/assets/texture.hpp"
 #include "domkrat3d/game/input.hpp"
 #include "domkrat3d/render/frame.hpp"
@@ -27,6 +28,9 @@ class Game {
     }
     [[nodiscard]] virtual auto wants_quit() const noexcept -> bool {
         return false;
+    }
+    virtual void set_audio(AudioEngine* audio) noexcept {
+        static_cast<void>(audio);
     }
 };
 

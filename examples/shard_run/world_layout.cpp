@@ -153,7 +153,8 @@ auto WorldLayout::generate(dk::u64 seed, dk::u32 shard_count, WorldStyle style) 
         pillar.yaw = random.range(0.0F, dk::kTau);
         pillar.tint = dk::palette::kStone;
         layout.props.push_back(pillar);
-        layout.obstacles.push_back({{pillar.position.x, pillar.position.z}, 0.55F * scale + 0.15F});
+        layout.obstacles.push_back(
+            {{pillar.position.x, pillar.position.z}, 0.55F * scale + 0.15F, 3.2F * scale, true});
     }
 
     for (dk::u32 index = 0; index < style.rock_count; ++index) {
@@ -185,7 +186,7 @@ auto WorldLayout::generate(dk::u64 seed, dk::u32 shard_count, WorldStyle style) 
             rock.yaw = random.range(0.0F, dk::kTau);
             rock.tint = dk::palette::kStone * random.range(0.88F, 1.05F);
             layout.props.push_back(rock);
-            layout.obstacles.push_back({point, (0.65F * scale) + 0.1F});
+            layout.obstacles.push_back({point, (0.65F * scale) + 0.1F, 1.05F * scale, true});
             break;
         }
     }
@@ -241,6 +242,6 @@ auto WorldLayout::generate(dk::u64 seed, dk::u32 shard_count, WorldStyle style) 
 
     resolve_shard_positions(layout);
     return layout;
-}
+}  // GCOVR_EXCL_LINE
 
 }  // namespace shard_run

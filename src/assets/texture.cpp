@@ -86,27 +86,33 @@ auto tile_pattern(TextureTile tile, u32 x, u32 y) -> u8 {
                                        48.0F);
     switch (tile) {
         case TextureTile::Checker: {
-            const bool light = (((x / 8U) + (y / 8U)) % 2U) == 0U;
+            const bool light = (((x / 14U) + (y / 14U)) % 2U) == 0U;
             return static_cast<u8>(light ? 214U + noise : 150U + (noise / 2U));
         }
         case TextureTile::Grass: {
-            u8 value = static_cast<u8>(178U + noise);
-            if (hash_unit((x * 731U) + (y * 1759U) + 5U) < 0.045F) {
-                value = static_cast<u8>(std::min<u32>(255U, value + 32U));
+            const f32 wave = std::sin(static_cast<f32>(x) * 0.11F) + std::sin(static_cast<f32>(y) * 0.13F);
+            u8 value = static_cast<u8>(183U + noise + (wave * 4.0F));
+            if (hash_unit((x * 731U) + (y * 1759U) + 5U) < 0.05F) {
+                value = static_cast<u8>(std::min<u32>(255U, value + 30U));
+            }
+            if (hash_unit((x * 449U) + (y * 2221U) + 11U) < 0.035F) {
+                value = static_cast<u8>(value > 40U ? value - 32U : 0U);
             }
             return value;
         }
         case TextureTile::Stone: {
-            const u32 row = y / 16U;
-            const u32 offset = (row % 2U) * 12U;
-            const u32 brick_x = (x + offset) % 24U;
-            const bool mortar = (y % 16U) < 2U || brick_x < 2U;
-            return static_cast<u8>(mortar ? 118U + (noise / 4U) : 192U + noise);
+            const u32 row = y / 28U;
+            const u32 offset = (row % 2U) * 22U;
+            const u32 brick_x = (x + offset) % 42U;
+            const bool mortar = (y % 28U) < 3U || brick_x < 3U;
+            const f32 shade = std::sin(static_cast<f32>(y) * 0.22F) * 6.0F;
+            return static_cast<u8>(mortar ? 118U + (noise / 4U) : 190U + noise + shade);
         }
         case TextureTile::Sand: {
-            u8 value = static_cast<u8>(212U + (noise / 2U));
-            if (hash_unit((x * 997U) + (y * 313U) + 17U) < 0.04F) {
-                value = static_cast<u8>(value - 30U);
+            const f32 ripple = std::sin((static_cast<f32>(x) * 0.9F + static_cast<f32>(y) * 1.4F) * 0.11F) * 7.0F;
+            u8 value = static_cast<u8>(215U + (noise / 2U) + ripple);
+            if (hash_unit((x * 997U) + (y * 313U) + 17U) < 0.045F) {
+                value = static_cast<u8>(value > 30U ? value - 30U : 0U);
             }
             return value;
         }
@@ -179,8 +185,10 @@ auto make_texture_atlas(const TextureOverrides* overrides) -> TextureData {
                                       static_cast<u8>(pixel & 0xFFU));
                         }
                     } else if (tile == TextureTile::Shadow) {
-                        const f32 dx = (static_cast<f32>(x) - 32.0F) / 32.0F;
-                        const f32 dy = (static_cast<f32>(y) - 32.0F) / 32.0F;
+                        const f32 dx = (static_cast<f32>(x) - static_cast<f32>(kAtlasTileSize) * 0.5F) /
+                                       (static_cast<f32>(kAtlasTileSize) * 0.5F);
+                        const f32 dy = (static_cast<f32>(y) - static_cast<f32>(kAtlasTileSize) * 0.5F) /
+                                       (static_cast<f32>(kAtlasTileSize) * 0.5F);
                         const f32 distance = std::sqrt((dx * dx) + (dy * dy));
                         const f32 alpha = saturate(1.0F - distance);
                         put_pixel(texture,
@@ -198,7 +206,7 @@ auto make_texture_atlas(const TextureOverrides* overrides) -> TextureData {
         }
     }
     return texture;
-}
+}  // GCOVR_EXCL_LINE
 
 auto atlas_tile_uv(TextureTile tile) noexcept -> Vec2 {
     const u32 index = static_cast<u32>(tile);
@@ -233,7 +241,7 @@ auto make_font_atlas() -> TextureData {
         }
     }
     return texture;
-}
+}  // GCOVR_EXCL_LINE
 
 auto glyph_for(char character) noexcept -> Glyph {
     char code = character;

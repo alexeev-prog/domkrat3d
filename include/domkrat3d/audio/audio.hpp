@@ -25,6 +25,7 @@ class AudioEngine {
     virtual void stop() = 0;
     virtual void play(AudioClipPtr clip, f32 volume = 1.0F, f32 pitch = 1.0F) = 0;
     virtual void play_music(AudioClipPtr clip, f32 volume = 1.0F) = 0;
+    virtual void set_music_volume(f32 volume) = 0;
     virtual void stop_music() = 0;
     virtual void set_master_volume(f32 volume) = 0;
     [[nodiscard]] virtual auto master_volume() const noexcept -> f32 = 0;

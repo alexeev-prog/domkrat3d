@@ -382,6 +382,13 @@ DK_TEST_CASE(scene_camera_settings) {
     rig.update(1.0F / 60.0F, {0.0F, 0.0F, 0.0F}, {0.0F, 10.0F}, false, true, {});
     DK_REQUIRE(rig.pitch() > pitch_before);
 
+    rig.set_invert_x(true);
+    rig.reset({0.0F, 0.0F, 0.0F}, 0.0F);
+    const f32 yaw_before = rig.yaw();
+    rig.update(1.0F / 60.0F, {0.0F, 0.0F, 0.0F}, {10.0F, 0.0F}, false, true, {});
+    DK_REQUIRE(rig.yaw() < yaw_before);
+    rig.set_invert_x(false);
+
     rig.set_invert_y(true);
     rig.reset({0.0F, 0.0F, 0.0F}, 0.0F);
     const f32 inverted_before = rig.pitch();

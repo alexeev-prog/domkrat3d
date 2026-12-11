@@ -53,7 +53,8 @@ void CameraRig::update(f32 delta_seconds,
                        Vec3 target_velocity) noexcept {
     const f32 delta = std::isfinite(delta_seconds) ? clamp(delta_seconds, 0.0F, 0.1F) : 0.0F;
 
-    yaw_ = wrap_angle(yaw_ + (look_delta.x * config_.yaw_sensitivity));
+    const f32 yaw_delta = config_.invert_x ? -look_delta.x : look_delta.x;
+    yaw_ = wrap_angle(yaw_ + (yaw_delta * config_.yaw_sensitivity));
     const f32 pitch_delta = config_.invert_y ? -look_delta.y : look_delta.y;
     pitch_ = clamp(pitch_ + (pitch_delta * config_.pitch_sensitivity), config_.min_pitch, config_.max_pitch);
 
@@ -126,6 +127,10 @@ void CameraRig::set_sensitivity(f32 yaw_sensitivity, f32 pitch_sensitivity) noex
     if (std::isfinite(pitch_sensitivity) && pitch_sensitivity > 0.0F) {
         config_.pitch_sensitivity = pitch_sensitivity;
     }
+}
+
+void CameraRig::set_invert_x(bool invert) noexcept {
+    config_.invert_x = invert;
 }
 
 void CameraRig::set_invert_y(bool invert) noexcept {

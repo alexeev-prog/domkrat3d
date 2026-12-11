@@ -1,4 +1,6 @@
 #include <cmath>
+#include <filesystem>
+#include <fstream>
 #include <limits>
 #include <memory>
 #include <string>
@@ -19,6 +21,44 @@
 
 using namespace dk;
 using namespace shard_run;
+
+namespace {
+
+class TestAudio final : public AudioEngine {
+  public:
+    void start() override { started = true; }
+    void stop() override { stopped = true; }
+    void play(AudioClipPtr clip, f32 volume, f32 pitch) override {
+        static_cast<void>(clip);
+        static_cast<void>(volume);
+        static_cast<void>(pitch);
+        ++sounds;
+    }
+    void play_music(AudioClipPtr clip, f32 volume) override {
+        static_cast<void>(clip);
+        static_cast<void>(volume);
+        ++music;
+    }
+    void set_music_volume(f32 volume) override {
+        music_volume = volume;
+        ++music_volume_changes;
+    }
+    void stop_music() override { ++music_stops; }
+    void set_master_volume(f32 volume) override { master = volume; }
+    [[nodiscard]] auto master_volume() const noexcept -> f32 override { return master; }
+    [[nodiscard]] auto available() const noexcept -> bool override { return true; }
+
+    bool started{false};
+    bool stopped{false};
+    u32 sounds{0};
+    u32 music{0};
+    u32 music_stops{0};
+    u32 music_volume_changes{0};
+    f32 master{0.8F};
+    f32 music_volume{0.0F};
+};
+
+}  // namespace
 
 DK_TEST_CASE(demo_world_layout) {
     const WorldLayout layout = WorldLayout::generate(42U, 8U);
@@ -276,6 +316,24 @@ DK_TEST_CASE(demo_robot_pose) {
     idle_player.spawn({0.0F, 0.0F, 0.0F});
     const RobotPose idle_later = build_robot_pose(idle_player, 2.5F);
     DK_REQUIRE(idle_later.parts[0].transform.position.y != idle.parts[0].transform.position.y);
+
+    Player climber;
+    climber.spawn({0.72F, 0.0F, 0.0F});
+    const CircleObstacle pillar{{0.0F, 0.0F}, 0.5F, 2.0F, true};
+    std::array<CircleObstacle, 1> obstacles{pillar};
+    PlayerInput climb_input{};
+    climb_input.climb = true;
+    climber.update(1.0F / 60.0F, climb_input, 0.0F, 20.0F, obstacles);
+    DK_REQUIRE(climber.climbing());
+    static_cast<void>(build_robot_pose(climber, 1.0F));
+
+    Player dasher;
+    dasher.spawn({0.0F, 0.0F, 0.0F});
+    PlayerInput dash_input{};
+    dash_input.dash = true;
+    dasher.update(1.0F / 60.0F, dash_input, 0.0F, 20.0F, {});
+    DK_REQUIRE(dasher.dashing());
+    static_cast<void>(build_robot_pose(dasher, 1.0F));
 }
 
 DK_TEST_CASE(demo_hud) {
@@ -429,7 +487,7 @@ DK_TEST_CASE(demo_levels_and_menus) {
         apply_setting_delta(setting, 0, post, camera, show_fps);
     }
     DK_REQUIRE(post.validate());
-    DK_REQUIRE_EQ(static_cast<u32>(SettingId::Count), 17U);
+    DK_REQUIRE_EQ(static_cast<u32>(SettingId::Count), 24U);
 
     post = PostFxSettings::preset(Ps2Preset::Ps2Wide);
     camera = CameraSettings{};
@@ -437,11 +495,13 @@ DK_TEST_CASE(demo_levels_and_menus) {
     apply_setting_delta(SettingId::StylePreset, -1, post, camera, show_fps);
     DK_REQUIRE(post.style == Ps2Preset::Ps2Classic);
     apply_setting_delta(SettingId::StylePreset, -1, post, camera, show_fps);
-    DK_REQUIRE(post.style == Ps2Preset::Cinematic);
+    DK_REQUIRE(post.style == Ps2Preset::GameBoy);
     apply_setting_delta(SettingId::StylePreset, 1, post, camera, show_fps);
     DK_REQUIRE(post.style == Ps2Preset::Ps2Classic);
     apply_setting_delta(SettingId::ToneMap, 1, post, camera, show_fps);
     DK_REQUIRE(post.tone_map);
+    apply_setting_delta(SettingId::InvertX, 1, post, camera, show_fps);
+    DK_REQUIRE(camera.invert_x);
     apply_setting_delta(SettingId::InvertY, 1, post, camera, show_fps);
     DK_REQUIRE(camera.invert_y);
     apply_setting_delta(SettingId::ShowFps, 1, post, camera, show_fps);
@@ -457,6 +517,19 @@ DK_TEST_CASE(demo_levels_and_menus) {
     ui.clear();
     draw_menu(ui, Screen::Settings, kSettingCount, 1U, best, post, camera, true, 60.0F, 1280.0F, 720.0F);
     DK_REQUIRE(ui.quad_count() > 20U);
+
+    for (Screen screen : screens) {
+        ui.clear();
+        draw_menu(ui, screen, 0U, 0U, best, post, camera, true, 60.0F, 320.0F, 240.0F);
+        DK_REQUIRE(ui.quad_count() > 10U);
+        const MenuList compact = menu_layout(screen, 320.0F, 240.0F);
+        DK_REQUIRE_EQ(compact.count, menu_item_count(screen));
+        for (usize index = 0; index < compact.count; ++index) {
+            const Rect& rect = compact.items[index];
+            DK_REQUIRE(rect.x >= 0.0F);
+            DK_REQUIRE(rect.bottom() <= 240.0F);
+        }
+    }
 }
 
 
@@ -858,4 +931,382 @@ DK_TEST_CASE(demo_full_game_flow) {
 
     tap_menu(3U);
     DK_REQUIRE(game.wants_quit());
+}
+
+
+DK_TEST_CASE(demo_audio_hooks) {
+    TestAudio audio;
+    ShardRunGame game(52U, PostFxSettings::preset(Ps2Preset::Ps2Wide), false, "");
+    game.set_audio(&audio);
+    DK_REQUIRE_NEAR(audio.master, 1.0, 1.0e-6);
+    game.on_start();
+
+    InputState input;
+    input.viewport_width = 640U;
+    input.viewport_height = 360U;
+    input.new_frame();
+    input.set_key(Key::Enter, true);
+    game.update(input, 1.0F / 60.0F);
+    input.set_key(Key::Enter, false);
+    input.new_frame();
+    DK_REQUIRE(game.screen() == Screen::Playing);
+    DK_REQUIRE(audio.music > 0U);
+
+    for (int frame = 0; frame < 220; ++frame) {
+        input.new_frame();
+        game.update(input, 1.0F / 60.0F);
+    }
+    input.new_frame();
+    input.set_key(Key::Space, true);
+    game.update(input, 1.0F / 60.0F);
+    input.set_key(Key::Space, false);
+    input.new_frame();
+    DK_REQUIRE(audio.sounds > 0U);
+    for (int frame = 0; frame < 120; ++frame) {
+        input.new_frame();
+        game.update(input, 1.0F / 60.0F);
+    }
+
+    input.new_frame();
+    input.set_key(Key::F, true);
+    game.update(input, 1.0F / 60.0F);
+    input.set_key(Key::F, false);
+    input.new_frame();
+
+    const CircleObstacle* climbable = nullptr;
+    for (const CircleObstacle& obstacle : game.logic().layout().obstacles) {
+        if (obstacle.climbable && obstacle.height > 0.0F) {
+            climbable = &obstacle;
+            break;
+        }
+    }
+    DK_REQUIRE(climbable != nullptr);
+    game.logic().teleport_player({climbable->center.x + climbable->radius + 0.6F, 0.0F, climbable->center.y});
+    input.new_frame();
+    input.set_key(Key::C, true);
+    game.update(input, 1.0F / 60.0F);
+    input.set_key(Key::C, false);
+    input.new_frame();
+    DK_REQUIRE(audio.sounds > 1U);
+
+    for (const Shard& shard : game.logic().shards()) {
+        game.logic().teleport_player(shard.position);
+        input.new_frame();
+        game.update(input, 1.0F / 60.0F);
+    }
+    DK_REQUIRE(game.screen() == Screen::Won);
+    DK_REQUIRE(audio.music_stops > 0U);
+    DK_REQUIRE(game.logic().flash() > 0.0F);
+    for (int frame = 0; frame < 90; ++frame) {
+        input.new_frame();
+        game.update(input, 1.0F / 60.0F);
+    }
+    DK_REQUIRE_EQ(game.logic().flash(), 0.0F);
+
+    input.new_frame();
+    input.set_key(Key::Escape, true);
+    game.update(input, 1.0F / 60.0F);
+    input.set_key(Key::Escape, false);
+    input.new_frame();
+    DK_REQUIRE(game.screen() == Screen::Title);
+    audio.stop();
+    DK_REQUIRE(audio.stopped);
+
+    TestAudio muted_audio;
+    PostFxSettings muted_post = PostFxSettings::preset(Ps2Preset::Ps2Wide);
+    muted_post.mute = true;
+    ShardRunGame muted_game(53U, muted_post, false, "");
+    muted_game.set_audio(&muted_audio);
+    muted_game.on_start();
+    input.new_frame();
+    muted_game.update(input, 1.0F / 60.0F);
+    DK_REQUIRE(muted_audio.music_stops > 0U);
+
+    TestAudio volume_audio;
+    PostFxSettings volume_post = PostFxSettings::preset(Ps2Preset::Ps2Wide);
+    volume_post.music_volume = 0.2F;
+    ShardRunGame volume_game(54U, volume_post, true, "");
+    volume_game.set_audio(&volume_audio);
+    volume_game.on_start();
+    input.new_frame();
+    volume_game.update(input, 1.0F / 60.0F);
+    DK_REQUIRE(volume_audio.music > 0U);
+    DK_REQUIRE(volume_audio.music_volume_changes > 0U);
+    DK_REQUIRE_NEAR(volume_audio.music_volume, 0.2F, 1.0e-6);
+
+    TestAudio title_volume_audio;
+    PostFxSettings title_volume_post = PostFxSettings::preset(Ps2Preset::Ps2Wide);
+    title_volume_post.music_volume = 0.25F;
+    ShardRunGame title_volume_game(56U, title_volume_post, false, "");
+    title_volume_game.set_audio(&title_volume_audio);
+    title_volume_game.on_start();
+    input.new_frame();
+    title_volume_game.update(input, 1.0F / 60.0F);
+    DK_REQUIRE(title_volume_audio.music > 0U);
+
+    TestAudio zero_volume_audio;
+    PostFxSettings zero_volume_post = PostFxSettings::preset(Ps2Preset::Ps2Wide);
+    zero_volume_post.music_volume = 0.0F;
+    ShardRunGame zero_volume_game(57U, zero_volume_post, true, "");
+    zero_volume_game.set_audio(&zero_volume_audio);
+    zero_volume_game.on_start();
+    input.new_frame();
+    zero_volume_game.update(input, 1.0F / 60.0F);
+    DK_REQUIRE(zero_volume_audio.music_stops > 0U);
+
+    TestAudio resume_audio;
+    PostFxSettings resume_post = PostFxSettings::preset(Ps2Preset::Ps2Wide);
+    resume_post.music_volume = 0.0F;
+    ShardRunGame resume_game(58U, resume_post, true, "");
+    resume_game.set_audio(&resume_audio);
+    resume_game.on_start();
+    InputState resume_input;
+    resume_input.viewport_width = 640U;
+    resume_input.viewport_height = 360U;
+    resume_input.new_frame();
+    resume_game.update(resume_input, 1.0F / 60.0F);
+    DK_REQUIRE(resume_audio.music_stops > 0U);
+
+    resume_input.new_frame();
+    resume_input.set_key(Key::P, true);
+    resume_game.update(resume_input, 1.0F / 60.0F);
+    resume_input.set_key(Key::P, false);
+    resume_input.new_frame();
+    DK_REQUIRE(resume_game.screen() == Screen::Paused);
+
+    const auto click_menu = [&](Screen screen, usize index) {
+        const MenuList menu = menu_layout(screen, 640.0F, 360.0F);
+        resume_input.mouse_x = menu.items[index].x + (menu.items[index].width * 0.5F);
+        resume_input.mouse_y = menu.items[index].y + (menu.items[index].height * 0.5F);
+        resume_input.set_mouse(MouseButton::Left, true);
+        resume_game.update(resume_input, 1.0F / 60.0F);
+        resume_input.set_mouse(MouseButton::Left, false);
+        resume_input.new_frame();
+    };
+    click_menu(Screen::Paused, 1U);
+    DK_REQUIRE(resume_game.screen() == Screen::Settings);
+    click_menu(Screen::Settings, static_cast<usize>(SettingId::MusicVolume));
+    resume_input.new_frame();
+    resume_game.update(resume_input, 1.0F / 60.0F);
+    DK_REQUIRE(resume_game.post_settings().music_volume > 0.0F);
+    DK_REQUIRE(resume_audio.music > 0U);
+
+    TestAudio title_resume_audio;
+    PostFxSettings title_resume_post = PostFxSettings::preset(Ps2Preset::Ps2Wide);
+    title_resume_post.music_volume = 0.0F;
+    ShardRunGame title_resume_game(59U, title_resume_post, false, "");
+    title_resume_game.set_audio(&title_resume_audio);
+    title_resume_game.on_start();
+    resume_input.new_frame();
+    title_resume_game.update(resume_input, 1.0F / 60.0F);
+    const MenuList title_resume_menu = menu_layout(Screen::Title, 640.0F, 360.0F);
+    resume_input.mouse_x = title_resume_menu.items[2].x + (title_resume_menu.items[2].width * 0.5F);
+    resume_input.mouse_y = title_resume_menu.items[2].y + (title_resume_menu.items[2].height * 0.5F);
+    resume_input.set_mouse(MouseButton::Left, true);
+    title_resume_game.update(resume_input, 1.0F / 60.0F);
+    resume_input.set_mouse(MouseButton::Left, false);
+    resume_input.new_frame();
+    DK_REQUIRE(title_resume_game.screen() == Screen::Settings);
+    const MenuList title_settings_menu = menu_layout(Screen::Settings, 640.0F, 360.0F);
+    const usize music_row = static_cast<usize>(SettingId::MusicVolume);
+    resume_input.mouse_x = title_settings_menu.items[music_row].x + (title_settings_menu.items[music_row].width * 0.5F);
+    resume_input.mouse_y = title_settings_menu.items[music_row].y + (title_settings_menu.items[music_row].height * 0.5F);
+    resume_input.set_mouse(MouseButton::Left, true);
+    title_resume_game.update(resume_input, 1.0F / 60.0F);
+    resume_input.set_mouse(MouseButton::Left, false);
+    resume_input.new_frame();
+    resume_input.new_frame();
+    title_resume_game.update(resume_input, 1.0F / 60.0F);
+    DK_REQUIRE(title_resume_audio.music > 0U);
+
+    TestAudio lost_audio;
+    ShardRunGame lost_game(55U, PostFxSettings::preset(Ps2Preset::Ps2Wide), true, "");
+    lost_game.set_audio(&lost_audio);
+    lost_game.on_start();
+    for (int frame = 0; frame < 1200; ++frame) {
+        lost_game.logic().update(0.1F, GameInput{});
+    }
+    input.new_frame();
+    lost_game.update(input, 1.0F / 60.0F);
+    DK_REQUIRE(lost_game.screen() == Screen::Lost);
+    DK_REQUIRE(lost_audio.music_stops > 0U);
+}
+
+
+DK_TEST_CASE(demo_game_events) {
+    ShardRunLogic logic(81U, GameConfig{30.0F, 2U, WorldStyle{}});
+    logic.start();
+    DK_REQUIRE_EQ(logic.consume_events(), 0U);
+
+    GameInput jump{};
+    jump.player.jump = true;
+    logic.update(1.0F / 60.0F, jump);
+    DK_REQUIRE((logic.consume_events() & static_cast<u32>(GameEvent::Jump)) != 0U);
+    jump.player.jump = false;
+    bool landed = false;
+    for (int index = 0; index < 120; ++index) {
+        logic.update(1.0F / 60.0F, jump);
+        if ((logic.consume_events() & static_cast<u32>(GameEvent::Land)) != 0U) {
+            landed = true;
+            break;
+        }
+    }
+    DK_REQUIRE(landed);
+
+    logic.teleport_player(logic.shards()[0].position);
+    logic.update(1.0F / 60.0F, {});
+    DK_REQUIRE((logic.consume_events() & static_cast<u32>(GameEvent::Collect)) != 0U);
+
+    GameInput restart{};
+    restart.restart = true;
+    logic.update(1.0F / 60.0F, restart);
+    DK_REQUIRE((logic.consume_events() & static_cast<u32>(GameEvent::Restart)) != 0U);
+
+    GameInput dash{};
+    dash.player.dash = true;
+    logic.update(1.0F / 60.0F, dash);
+    DK_REQUIRE((logic.consume_events() & static_cast<u32>(GameEvent::Dash)) != 0U);
+
+    const CircleObstacle* climbable = nullptr;
+    for (const CircleObstacle& obstacle : logic.layout().obstacles) {
+        if (obstacle.climbable && obstacle.height > 0.0F) {
+            climbable = &obstacle;
+            break;
+        }
+    }
+    DK_REQUIRE(climbable != nullptr);
+    logic.teleport_player({climbable->center.x + climbable->radius + 0.6F, 0.0F, climbable->center.y});
+    GameInput climb{};
+    climb.player.climb = true;
+    logic.update(1.0F / 60.0F, climb);
+    DK_REQUIRE((logic.consume_events() & static_cast<u32>(GameEvent::Climb)) != 0U);
+
+    logic.teleport_player(logic.shards()[0].position);
+    logic.update(1.0F / 60.0F, {});
+    logic.teleport_player(logic.shards()[1].position);
+    logic.update(1.0F / 60.0F, {});
+    DK_REQUIRE(logic.phase() == GamePhase::Won);
+    DK_REQUIRE((logic.consume_events() & static_cast<u32>(GameEvent::Win)) != 0U);
+
+    ShardRunLogic losing(82U, GameConfig{1.0F, 1U, WorldStyle{}});
+    losing.start();
+    for (int index = 0; index < 20; ++index) {
+        losing.update(0.1F, {});
+    }
+    DK_REQUIRE(losing.phase() == GamePhase::Lost);
+    DK_REQUIRE((losing.consume_events() & static_cast<u32>(GameEvent::Lose)) != 0U);
+}
+
+
+DK_TEST_CASE(demo_runtime_assets) {
+    const auto root = std::filesystem::temp_directory_path() / "domkrat3d-runtime-assets";
+    std::filesystem::remove_all(root);
+    std::filesystem::create_directories(root / "audio");
+    std::filesystem::create_directories(root / "textures");
+    std::filesystem::create_directories(root / "models");
+
+    const auto write_wav = [](const std::filesystem::path& path) {
+        std::string data;
+        auto u16 = [&data](dk::u16 value) {
+            data.push_back(static_cast<char>(value & 0xFFU));
+            data.push_back(static_cast<char>((value >> 8U) & 0xFFU));
+        };
+        auto u32 = [&data](dk::u32 value) {
+            data.push_back(static_cast<char>(value & 0xFFU));
+            data.push_back(static_cast<char>((value >> 8U) & 0xFFU));
+            data.push_back(static_cast<char>((value >> 16U) & 0xFFU));
+            data.push_back(static_cast<char>((value >> 24U) & 0xFFU));
+        };
+        data += "RIFF";
+        u32(38U);
+        data += "WAVEfmt ";
+        u32(16U);
+        u16(1U);
+        u16(1U);
+        u32(8000U);
+        u32(16000U);
+        u16(2U);
+        u16(16U);
+        data += "data";
+        u32(2U);
+        u16(0U);
+        std::ofstream out(path, std::ios::binary);
+        out.write(data.data(), static_cast<std::streamsize>(data.size()));
+    };
+    write_wav(root / "audio" / "click.wav");
+    write_wav(root / "audio" / "music_menu.wav");
+    {
+        std::ofstream ppm(root / "textures" / "stone.ppm", std::ios::binary);
+        ppm << "P3\n1 1\n255\n120 130 140\n";
+    }
+    {
+        std::ofstream obj(root / "models" / "shard.obj");
+        obj << "v 0 1 0\nv -1 0 0\nv 1 0 0\nv 0 -1 0\nv 0 0 1\nv 0 0 -1\n"
+               "f 1 3 5\nf 1 5 2\nf 1 2 6\nf 1 6 3\nf 4 5 3\nf 4 2 5\nf 4 6 2\nf 4 3 6\n";
+    }
+
+    TestAudio audio;
+    ShardRunGame game(61U, PostFxSettings::preset(Ps2Preset::Ps2Wide), false, root);
+    game.set_audio(&audio);
+    game.on_start();
+    DK_REQUIRE(game.texture_overrides() != nullptr);
+    DK_REQUIRE(game.mesh_library().find("shard_custom").has_value());
+
+    InputState input;
+    input.new_frame();
+    input.set_key(Key::Enter, true);
+    game.update(input, 1.0F / 60.0F);
+    DK_REQUIRE(audio.music > 0U);
+    std::filesystem::remove_all(root);
+}
+
+
+DK_TEST_CASE(demo_end_menu_actions) {
+    ShardRunGame game(71U, PostFxSettings::preset(Ps2Preset::Ps2Wide), true, "");
+    game.on_start();
+    DK_REQUIRE(game.screen() == Screen::Playing);
+    InputState input;
+    input.viewport_width = 640U;
+    input.viewport_height = 360U;
+    const auto step = [&](Key key) {
+        input.new_frame();
+        input.set_key(key, true);
+        game.update(input, 1.0F / 60.0F);
+        input.set_key(key, false);
+        input.new_frame();
+    };
+    const auto win = [&]() {
+        for (const Shard& shard : game.logic().shards()) {
+            game.logic().teleport_player(shard.position);
+            input.new_frame();
+            game.update(input, 1.0F / 60.0F);
+        }
+        DK_REQUIRE(game.screen() == Screen::Won);
+    };
+    const auto lose = [&]() {
+        for (int frame = 0; frame < 220; ++frame) {
+            input.new_frame();
+            game.update(input, 1.0F / 60.0F);
+        }
+        for (int frame = 0; frame < 1200; ++frame) {
+            game.logic().update(0.1F, GameInput{});
+        }
+        input.new_frame();
+        game.update(input, 1.0F / 60.0F);
+        DK_REQUIRE(game.screen() == Screen::Lost);
+    };
+
+    win();
+    step(Key::Enter);
+    DK_REQUIRE(game.screen() == Screen::Playing);
+    DK_REQUIRE_EQ(game.logic().total(), level_at(1U).shard_count);
+
+    lose();
+    step(Key::Enter);
+    DK_REQUIRE(game.screen() == Screen::Playing);
+    DK_REQUIRE_EQ(game.logic().total(), level_at(1U).shard_count);
+
+    lose();
+    step(Key::Escape);
+    DK_REQUIRE(game.screen() == Screen::Title);
 }

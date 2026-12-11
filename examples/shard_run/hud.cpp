@@ -11,6 +11,9 @@ namespace shard_run {
 namespace {
 
 auto ui_scale(dk::f32 virtual_height) noexcept -> dk::f32 {
+    if (virtual_height < 300.0F) {
+        return 1.1F;
+    }
     return dk::clamp(virtual_height / 480.0F, 1.0F, 4.0F);
 }
 
@@ -20,8 +23,11 @@ auto panel(const dk::Rect& rect, dk::UiBatch& ui, dk::Rgba accent) -> void {
     ui.add_rect({rect.x, rect.bottom() - 1.5F, rect.width, 1.5F}, dk::palette::kFog.with_alpha(0.35F));
 }
 
-auto instruction_line() -> const char* {
-    return "WASD MOVE  SPACE JUMP  SHIFT SPRINT  MOUSE LOOK  F1 STATS  ESC PAUSE";
+auto instruction_line(bool compact) -> const char* {
+    if (compact) {
+        return "WASD MOVE  SPACE JUMP  C CLIMB  F DASH  ESC PAUSE";
+    }
+    return "WASD MOVE  SPACE JUMP  C CLIMB  F DASH  SHIFT SPRINT  F1 STATS  ESC PAUSE";
 }
 
 auto wrap_angle(dk::f32 angle) noexcept -> dk::f32 {
@@ -55,7 +61,7 @@ auto draw_compass(dk::UiBatch& ui,
                   dk::f32 scale) -> void {
     const dk::f32 bar_width = std::min(virtual_width - (220.0F * scale), 300.0F * scale);
     const dk::f32 bar_height = 16.0F * scale;
-    const dk::Rect bar{(virtual_width - bar_width) * 0.5F, 16.0F * scale, bar_width, bar_height};
+    const dk::Rect bar{(virtual_width - bar_width) * 0.5F, 84.0F * scale, bar_width, bar_height};
     ui.add_rect(bar, dk::palette::kInk.with_alpha(0.55F));
     ui.add_rect({bar.x, bar.y, bar.width, 1.0F * scale}, info.accent.with_alpha(0.55F));
     ui.add_rect({bar.x, bar.bottom() - 1.0F * scale, bar.width, 1.0F * scale},
@@ -135,6 +141,7 @@ auto build_hud(dk::UiBatch& ui,
                dk::f32 virtual_height,
                const HudInfo& info) -> void {
     const dk::f32 scale = ui_scale(virtual_height);
+    const bool compact = virtual_height < 300.0F;
     const dk::Rgba paper = dk::palette::kPaper;
     const dk::Rgba shadow = dk::palette::kInk.with_alpha(0.75F);
     const dk::Vec2 center{virtual_width * 0.5F, virtual_height * 0.5F};
@@ -161,16 +168,16 @@ auto build_hud(dk::UiBatch& ui,
             ui.add_text_centered({center.x, box.y + (122.0F * scale)}, "PRESS ENTER", 2.0F * scale, paper);
         }
         ui.add_text_centered({center.x, box.y + (158.0F * scale)},
-                             instruction_line(),
-                             0.9F * scale,
+                             instruction_line(compact),
+                             compact ? 1.1F : 0.9F * scale,
                              paper.with_alpha(0.75F));
         ui.add_text_centered({center.x, box.y + (176.0F * scale)},
                              "CLICK TO CAPTURE MOUSE  R RESTART  ESC MENU",
-                             0.9F * scale,
+                             compact ? 1.1F : 0.9F * scale,
                              paper.with_alpha(0.55F));
         ui.add_text_centered({center.x, virtual_height - (18.0F * scale)},
                              "DOMKRAT3D 0.2  //  VULKAN",
-                             0.9F * scale,
+                             compact ? 1.1F : 0.9F * scale,
                              paper.with_alpha(0.38F));
         return;
     }
@@ -205,7 +212,9 @@ auto build_hud(dk::UiBatch& ui,
                           paper.with_alpha(0.65F));
     }
 
-    draw_compass(ui, logic, info, virtual_width, virtual_height, scale);
+    if (virtual_height >= 300.0F) {
+        draw_compass(ui, logic, info, virtual_width, virtual_height, scale);
+    }
 
     if (info.show_fps) {
         std::ostringstream fps_line;
@@ -222,23 +231,37 @@ auto build_hud(dk::UiBatch& ui,
               << info.stats.visible << "  CULLED " << info.stats.culled;
         ui.add_text({14.0F * scale, virtual_height - (48.0F * scale)},
                     debug.str(),
-                    0.85F * scale,
+                    compact ? 1.1F : 0.85F * scale,
                     paper.with_alpha(0.55F));
         std::ostringstream frame_line;
         frame_line << "CULL " << info.stats.cpu_milliseconds << " MS  RES " << virtual_width << "X"
                    << virtual_height;
         ui.add_text({14.0F * scale, virtual_height - (38.0F * scale)},
                     frame_line.str(),
-                    0.85F * scale,
+                    compact ? 1.1F : 0.85F * scale,
+                    paper.with_alpha(0.55F));
+        std::ostringstream pose_line;
+        pose_line << "P " << static_cast<dk::i32>(info.player_position.x) << " "
+                  << static_cast<dk::i32>(info.player_position.y) << " "
+                  << static_cast<dk::i32>(info.player_position.z) << "  C "
+                  << static_cast<dk::i32>(info.camera_position.x) << " "
+                  << static_cast<dk::i32>(info.camera_position.y) << " "
+                  << static_cast<dk::i32>(info.camera_position.z) << "  DASH "
+                  << static_cast<dk::i32>(info.dash_cooldown * 100.0F) << "%  CLIMB "
+                  << (info.climbing ? "ON" : "OFF");
+        ui.add_text({14.0F * scale, virtual_height - (70.0F * scale)},
+                    pose_line.str(),
+                    compact ? 1.1F : 0.8F * scale,
                     paper.with_alpha(0.55F));
     }
 
     ui.add_rect({0.0F, virtual_height - (26.0F * scale), virtual_width, 26.0F * scale},
                 dk::palette::kInk.with_alpha(0.28F));
-    const dk::f32 instruction_width = dk::UiBatch::measure_text(instruction_line(), 0.85F * scale).x;
+    const dk::f32 hint_scale = compact ? 1.1F : 0.85F * scale;
+    const dk::f32 instruction_width = dk::UiBatch::measure_text(instruction_line(compact), hint_scale).x;
     ui.add_text_shadow({virtual_width - (14.0F * scale) - instruction_width, virtual_height - (18.0F * scale)},
-                       instruction_line(),
-                       0.85F * scale,
+                       instruction_line(compact),
+                       hint_scale,
                        paper.with_alpha(0.82F),
                        shadow);
 
@@ -247,7 +270,7 @@ auto build_hud(dk::UiBatch& ui,
                     dk::palette::kInk.with_alpha(0.65F));
         ui.add_text_centered({center.x, virtual_height - (42.0F * scale)},
                              "CLICK TO CAPTURE MOUSE",
-                             1.0F * scale,
+                             compact ? 1.1F : 1.0F * scale,
                              info.accent);
     }
 

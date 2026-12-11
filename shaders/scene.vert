@@ -34,31 +34,17 @@ layout(location = 3) out float vEmissive;
 layout(location = 4) out float vAlpha;
 layout(location = 5) out vec2 vAffineUv;
 layout(location = 6) out float vAffineW;
+layout(location = 7) out vec3 vWorld;
+layout(location = 8) out vec3 vNormal;
+layout(location = 9) flat out float vUnlit;
 
 void main() {
     vec4 world = pc.model * vec4(inPosition, 1.0);
     vec3 normal = normalize(mat3(pc.model) * inNormal);
     vec3 albedo = inColor.rgb * pc.tint.rgb;
-    bool unlit = pc.params.y > 0.5;
+    vUnlit = pc.params.y > 0.5 ? 1.0 : 0.0;
 
-    vec3 lit = ubo.ambient.rgb;
-    lit += ubo.sunColor.rgb * ubo.sunColor.a * max(dot(normal, -normalize(ubo.sunDir.xyz)), 0.0);
-
-    int lightCount = int(ubo.misc.x + 0.5);
-    for (int index = 0; index < 8; ++index) {
-        if (index >= lightCount) {
-            break;
-        }
-        vec3 toLight = ubo.lights[index].xyz - world.xyz;
-        float distanceToLight = length(toLight);
-        float radius = max(ubo.lights[index].w, 0.001);
-        float attenuation = clamp(1.0 - (distanceToLight / radius), 0.0, 1.0);
-        attenuation *= attenuation;
-        float lambert = max(dot(normal, toLight / max(distanceToLight, 0.001)), 0.0);
-        lit += ubo.lightColors[index].rgb * ubo.lightColors[index].a * attenuation * lambert;
-    }
-
-    vColor = unlit ? albedo : albedo * lit;
+    vColor = albedo;
     vEmissive = pc.params.w;
     vAlpha = pc.tint.a;
 
@@ -69,6 +55,9 @@ void main() {
     }
     vec2 atlasUv = (localUv + tile) / vec2(2.0, 3.0);
     vUv = atlasUv;
+
+    vWorld = world.xyz;
+    vNormal = normal;
 
     vec4 clip = ubo.viewProj * world;
     if (clip.w > 0.0001) {

@@ -92,7 +92,7 @@ value; `MeshId` is a stable index into the library.
 - `Camera`: position, target, up, FOV, near/far, roll; produces view and
   projection matrices.
 - `CameraRig`: smoothed follow camera with yaw/pitch orbit, shoulder offset,
-  sprint FOV, zoom, sensitivity, invert-Y, optional trauma shake and
+  sprint FOV, zoom, sensitivity, invert-X/invert-Y, optional trauma shake and
   trauma-based shake.
 - `CameraCutscene`: sorted keyframes sampled with a smoothstep blend; used by
   the example intro and victory sequences.
@@ -105,6 +105,14 @@ value; `MeshId` is a stable index into the library.
   (far-to-near) lists.
 
 The scene is a snapshot. The renderer reads it and does not own it.
+
+### audio
+
+- `audio.hpp`: clips, `AudioEngine` and a null backend.
+- `mixer.hpp`: 32-voice float mixer with looped music and sample-rate pitch.
+- `synth.hpp`: deterministic SFX and chiptune track generation.
+- `wav.hpp`: RIFF/WAVE PCM 8/16-bit loader.
+- `src/engine/audio_engine.cpp`: ALSA playback thread when `ALSA_FOUND`.
 
 ### render
 

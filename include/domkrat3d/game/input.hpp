@@ -32,6 +32,7 @@ enum class Key : u8 {
     Num2,
     Num3,
     Num4,
+    C,
     Count
 };
 
